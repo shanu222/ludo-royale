@@ -302,7 +302,7 @@ function setTimerRing(pi, frac) {
 function humanWait(g, type) {
   return new Promise((resolve) => {
     const p = E.current(g.s);
-    const done = (v) => { if (g.wait?.resolve !== wrapped) return; clearInterval(g.timer); g.wait = null; setRoll(false); setTimerRing(-1, 0); resolve(v); };
+    const done = (v) => { if (g.wait?.resolve !== wrapped) return; clearInterval(g.timer); g.wait = null; g.lastProgress = Date.now(); setRoll(false); setTimerRing(-1, 0); resolve(v); };
     const wrapped = done;
     g.wait = { type, resolve: wrapped, pi: p.id, since: Date.now() };
     setRoll(type === 'roll');
@@ -352,6 +352,7 @@ async function runGame(g) {
   try {
     while (alive(g, id) && !g.s.over) {
       if (g.paused) { await wait(150); continue; }
+      g.lastProgress = Date.now();
       const s = g.s; const p = E.current(s);
       updatePanels();
       if (s.phase === 'roll') {
@@ -406,6 +407,7 @@ async function runGame(g) {
 
 async function doRoll(g, id, power) {
   const s = g.s; const p = E.current(s);
+  g.lastProgress = Date.now();
   setRoll(false); $('#g-roll').classList.remove('nudge');
   stage.avatarAct(p.id, 'throw'); A.sfx.shake();
   const value = forced != null ? forced : E.rollValue(s); forced = null;
@@ -606,7 +608,7 @@ function wireGame() {
   });
   // watchdog: a turn that stalls without waiting for the player is restarted
   setInterval(() => {
-    if (G && !G.paused && !G.wait && !G.picking && !G.s.over && !modals.length && Date.now() - G.lastProgress > 15000) { G.lastProgress = Date.now(); console.warn('watchdog restart'); runGame(G); }
+    if (G && !G.paused && !G.wait && !G.picking && !G.s.over && !modals.length && !stage.diePlay && !stage.tweens.length && Date.now() - G.lastProgress > 20000) { G.lastProgress = Date.now(); console.warn('watchdog restart'); runGame(G); }
   }, 3000);
 }
 function updateSoundBtn() { const on = save.settings.sfx || save.settings.music; $('#g-sound use').setAttribute('href', on ? '#i-sound' : '#i-mute'); }

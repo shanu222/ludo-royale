@@ -14,3 +14,4 @@ Bot strength (600 games each): Hard beats Easy 87%, Hard beats Normal 63%, Norma
 - **Player panels:** leftover panels from a previous table could break the next game's panels.
 - **Dice on slow devices:** the dice animation slowed down when the frame rate dropped. It now stays in real time.
 - **Portrait hall:** the hall camera sat behind a wall column on tall phones.
+- **Quick-mode timer:** the safety watchdog could restart a turn in the middle of an automatic dice throw, losing that roll. It now only acts when a turn is really stuck.
