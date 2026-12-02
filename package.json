@@ -1,0 +1,26 @@
+{
+  "name": "ludo-royale",
+  "version": "1.0.0",
+  "description": "Ludo Royale - 3D royal hall Ludo",
+  "scripts": {
+    "test": "node tests/engine.test.mjs && node tests/dice.test.mjs",
+    "build": "node build.mjs",
+    "test:e2e": "python3 tests/e2e.py",
+    "serve": "node tests/serve.mjs dist 4400",
+    "android": "npm run build && npx cap sync android"
+  },
+  "author": "Resilience Technologies Labs",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "cannon-es": "^0.20.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true
+}

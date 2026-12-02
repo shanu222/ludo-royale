@@ -1,0 +1,7 @@
+{
+  "appId": "com.resiliencetechlabs.ludoroyale",
+  "appName": "Ludo Royale",
+  "webDir": "dist",
+  "backgroundColor": "#140b07",
+  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false }
+}

@@ -1,0 +1,16 @@
+# Test report
+
+| Suite | What it covers | Result |
+|---|---|---|
+| `tests/engine.test.mjs` | Board geometry, every rule (leaving base, captures, safe squares, exact home, three sixes, Quick, Team, fair dice) and all five power cards. Then **2,400 complete bot-vs-bot games** across Classic/Quick/Team, with power cards on and off, checking every game ends and token values stay valid. | all pass |
+| `tests/dice.test.mjs` | 600 physics throws from every corner, at different strengths, with tokens in the way. The die always shows the number the game decided and always stays on the board. Average throw is 1.06 s; one simulation takes about 1 ms. | 600/600 |
+| `tests/e2e.py` | Real Chrome with WebGL: splash, hall, table labels, setup sheet, buying and equipping skins, daily challenges, settings, rules, the real ROLL button, tapping a 3D token, Android back button (pause, resume, stays in game), leave and resume after a page reload, Freeze and Shield cards, finishing a game (results, coins, stats), Team partner seating, Pass & Play names, Quick-mode turn timer. Then 5 screen sizes (360×740, 390×844, 844×390, 820×1180, 1920×1080): no overflow, board inside the safe area and large. | 77/77 |
+
+Bot strength (600 games each): Hard beats Easy 87%, Hard beats Normal 63%, Normal beats Easy 75%.
+
+## Bugs found and fixed by the tests
+- **Back button:** starting a game right after closing the setup sheet could desync browser history, so a later back press would leave the app mid-game.
+- **Freeze card:** the target picker stayed open after choosing a player.
+- **Player panels:** leftover panels from a previous table could break the next game's panels.
+- **Dice on slow devices:** the dice animation slowed down when the frame rate dropped. It now stays in real time.
+- **Portrait hall:** the hall camera sat behind a wall column on tall phones.

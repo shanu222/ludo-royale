@@ -1,0 +1,17 @@
+{
+  "name": "Ludo Royale",
+  "short_name": "Ludo Royale",
+  "description": "Classic Ludo in a 3D royal game hall. Real dice, bots, friends, power cards and team play.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#140b07",
+  "theme_color": "#140b07",
+  "categories": ["games", "board", "family"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
