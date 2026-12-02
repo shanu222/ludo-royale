@@ -7,7 +7,11 @@ Built by Resilience Technologies Labs.
 ## Features
 
 **The hall**
-- A 3D hall with marble floors, chandeliers and five tables, with guests playing at the other tables.
+- A 3D grand hall:
+  - **Architecture:** polished marble floor with brass inlays, wood-panelled walls with damask, pilasters and arched night windows with velvet curtains, and a coffered gold ceiling.
+  - **Lighting:** crystal chandeliers, candle sconces and floor candelabras, with a soft glow effect on the candles.
+  - **Decor:** a Persian rug under every table, a red carpet with brass rope barriers, marble urns with topiaries, paintings, and a royal crest over the grand arch.
+- Guests sit and play at the other tables.
 - Tap a table (or use **All tables**) to sit down. The camera walks you to your seat.
 
 **Tables**
@@ -47,7 +51,8 @@ Built by Resilience Technologies Labs.
 ```
 src/engine.js     rules, power cards, bot AI (pure, no DOM)
 src/dice.js       physics dice throw + fair face mapping
-src/scene.js      Three.js hall, tables, board, tokens, avatars, camera
+src/scene.js      Three.js renderer, tables, board, tokens, dice, camera, glow effects
+src/hall.js       hall architecture, rugs, curtains, decor, seated players
 src/textures.js   procedural board, marble, wood, felt, dice textures
 src/audio.js      generated sound effects + lounge music (Web Audio)
 src/store.js      coins, skins, stats, daily challenges, saved game
@@ -64,6 +69,9 @@ npm run build      # -> dist/ (deploy this) and standalone/ludo-royale.html
 npm test           # rules engine (2,400 simulated full games) + dice physics
 npm run serve      # http://localhost:4400
 npm run test:e2e   # 77 browser checks (needs Python Playwright + Chrome)
+python3 tests/responsive.py   # 110 layout checks on 11 screens, from a 320 px phone to a 2560 px monitor
 ```
+
+**Backend:** none is needed. The game, the bots and every player's progress run on the device, so there is no Railway service and no database. A backend only becomes necessary for online play with friends or global leaderboards.
 
 See `docs/DEPLOYMENT.md` for Vercel and `docs/ANDROID.md` for the APK/AAB.

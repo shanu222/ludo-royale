@@ -5,6 +5,21 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as E from './engine.js';
 import * as TX from './textures.js';
 import { simulateThrow, FACE_VALUES } from './dice.js';
+import { buildHallArchitecture, makePerson } from './hall.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+// Gentle vignette + warm grade, applied after bloom.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, strength: { value: 0.32 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float strength; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - 0.5; float v = smoothstep(0.85, 0.2, length(d * vec2(1.0, 1.15)));
+      c.rgb *= mix(1.0 - strength, 1.0, v); c.rgb *= vec3(1.02, 1.0, 0.97); gl_FragColor = c; }`,
+};
 
 export const C = 0.045; // one board cell (m)
 const HALF = 7.5 * C; // board half size
@@ -85,8 +100,8 @@ export class Stage {
     r.shadowMap.type = THREE.PCFShadowMap;
     this.renderer = r;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#120b08');
-    this.scene.fog = new THREE.Fog('#120b08', 11, 24);
+    this.scene.background = new THREE.Color('#140b07');
+    this.scene.fog = new THREE.Fog('#1a0e08', 13, 27);
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.32;
@@ -107,13 +122,31 @@ export class Stage {
       if (this.spot.shadow.mapSize.x !== sz) { this.spot.shadow.mapSize.set(sz, sz); this.spot.shadow.map?.dispose(); this.spot.shadow.map = null; }
     }
     this.scene.traverse((o) => { if (o.material) { const m = Array.isArray(o.material) ? o.material : [o.material]; m.forEach((x) => (x.needsUpdate = true)); } });
+    this.setupComposer();
     this.resize();
+  }
+
+  // Bloom (candles, chandeliers, gold) + vignette. Off on the Low setting.
+  setupComposer() {
+    if (this.quality === 'low') { if (this.composer) { this.composer.dispose(); this.composer = null; } return; }
+    if (this.composer) return;
+    try {
+      const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: this.quality === 'high' ? 4 : 2 });
+      const c = new EffectComposer(this.renderer, rt);
+      c.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.45, 2.4);
+      c.addPass(this.bloom);
+      c.addPass(new OutputPass());
+      this.grade = new ShaderPass(GradeShader); c.addPass(this.grade);
+      this.composer = c;
+    } catch (e) { console.warn('post-processing unavailable', e); this.composer = null; }
   }
 
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth; const h = this.canvas.clientHeight || window.innerHeight;
     this.W = w; this.H = h;
     this.renderer.setSize(w, h, false);
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.mode === 'game' && !this.camTween) this.seatView(this.viewKind, true);
@@ -141,35 +174,9 @@ export class Stage {
   buildHall() {
     const S = this.scene; const M = this.mats();
     const hall = new THREE.Group(); S.add(hall); this.hall = hall;
-    // floor
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshStandardMaterial({ map: TX.marbleTexture(), roughness: 0.18, metalness: 0.0 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.z = -2; floor.receiveShadow = true; hall.add(floor);
-    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 9), new THREE.MeshStandardMaterial({ map: TX.carpetTexture(), roughness: 0.95 }));
-    carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.004, 5.4); carpet.receiveShadow = true; hall.add(carpet);
-    // walls
-    const wallMat = new THREE.MeshStandardMaterial({ map: TX.wallTexture(), roughness: 0.9 });
-    wallMat.map.wrapS = wallMat.map.wrapT = THREE.RepeatWrapping; wallMat.map.repeat.set(8, 2.5);
-    const winTex = TX.windowTexture();
-    const mkWall = (w, x, z, ry) => {
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; hall.add(g);
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 6.5), wallMat); wall.position.y = 3.25; g.add(wall);
-      const wain = new THREE.Mesh(new THREE.BoxGeometry(w, 1.3, 0.08), M.wood); wain.position.set(0, 0.65, 0.04); g.add(wain);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.12), M.gold); rail.position.set(0, 1.32, 0.06); g.add(rail);
-      const crown = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, 0.2), M.wood); crown.position.set(0, 6.3, 0.1); g.add(crown);
-      const n = Math.floor(w / 3.2);
-      for (let i = 0; i < n; i++) {
-        const px = -w / 2 + (i + 0.5) * (w / n);
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 6.2, 16), M.woodLight); col.position.set(px - w / n / 2 + 0.01, 3.1, 0.18);
-        if (i > 0) g.add(col);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.4), M.gold); cap.position.set(px - w / n / 2, 6.05, 0.2); if (i > 0) g.add(cap);
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.6), new THREE.MeshBasicMaterial({ map: winTex, transparent: true })); win.position.set(px, 3.2, 0.03); g.add(win);
-      }
-    };
-    mkWall(22, 0, -13, 0); mkWall(22, -11, -2, Math.PI / 2); mkWall(22, 11, -2, -Math.PI / 2); mkWall(22, 0, 9, Math.PI);
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshStandardMaterial({ color: '#1d120b', roughness: 0.9 }));
-    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 6.5, -2); hall.add(ceil);
+    buildHallArchitecture(this, hall, M);
     // lights
-    S.add(new THREE.HemisphereLight('#ffe2b8', '#2a1408', 0.55));
+    S.add(new THREE.HemisphereLight('#ffe6c4', '#3a1c0c', 0.62));
     this.chandeliers = [];
     for (const [x, z, main] of [[0, -0.2, 1], [-3.7, -2, 0], [3.7, -2, 0], [0, -5.2, 0], [0, 4.2, 0]]) this.makeChandelier(x, z, !!main);
     const spot = new THREE.SpotLight('#fff1d6', 26, 9, 0.42, 0.55, 1.4);
@@ -180,8 +187,6 @@ export class Stage {
     // tables
     this.tables = {};
     for (const t of TABLES) this.makeTable(t);
-    // potted palms by the walls
-    for (const [x, z] of [[-9.5, 6.5], [9.5, 6.5], [-9.5, -11], [9.5, -11]]) this.makePlant(x, z);
   }
 
   makeChandelier(x, z, main) {
@@ -189,8 +194,8 @@ export class Stage {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.9, 8), M.gold); rod.position.y = 0.95; g.add(rod);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 10, 40), M.gold); ring.rotation.x = Math.PI / 2; g.add(ring);
     const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 10, 32), M.gold); ring2.rotation.x = Math.PI / 2; ring2.position.y = 0.32; g.add(ring2);
-    const crystal = new THREE.MeshStandardMaterial({ color: '#fff8ea', metalness: 0.1, roughness: 0.02, transparent: true, opacity: 0.85 });
-    const flameMat = new THREE.SpriteMaterial({ map: M.glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    const crystal = new THREE.MeshStandardMaterial({ color: '#fff8ea', emissive: '#6a5030', metalness: 0.1, roughness: 0.02, transparent: true, opacity: 0.9 });
+    const flameMat = new THREE.SpriteMaterial({ map: M.glow, color: new THREE.Color(7, 4.8, 2.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
       const cx = Math.cos(a) * 0.62; const cz = Math.sin(a) * 0.62;
@@ -205,17 +210,6 @@ export class Stage {
     this.chandeliers.push({ g, light, base: light.intensity, phase: Math.random() * 10 });
   }
 
-  makePlant(x, z) {
-    const g = new THREE.Group(); g.position.set(x, 0, z); this.hall.add(g);
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.6, 20), this.mats().gold); pot.position.y = 0.3; g.add(pot);
-    const leaf = new THREE.MeshStandardMaterial({ color: '#1f4a2a', roughness: 0.7, side: THREE.DoubleSide });
-    for (let i = 0; i < 9; i++) {
-      const l = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.3, 5), leaf);
-      const a = (i / 9) * Math.PI * 2; l.position.set(Math.cos(a) * 0.25, 1.15, Math.sin(a) * 0.25);
-      l.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); g.add(l);
-    }
-  }
-
   feltMaterial(id) {
     this._felt ||= {};
     if (!this._felt[id]) this._felt[id] = new THREE.MeshStandardMaterial({ map: TX.feltTexture((SKINS.felt[id] || SKINS.felt.emerald).hex), roughness: 0.95 });
@@ -225,6 +219,8 @@ export class Stage {
   makeTable(t) {
     const M = this.mats();
     const root = new THREE.Group(); root.position.set(t.pos[0], 0, t.pos[1]); this.hall.add(root);
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.9), this.rugMats[TABLES.indexOf(t) % this.rugMats.length]);
+    rug.rotation.x = -Math.PI / 2; rug.position.y = 0.006; rug.receiveShadow = true; root.add(rug);
     const shape = new THREE.Shape(); const w = 0.62; const r = 0.12;
     shape.moveTo(-w + r, -w); shape.lineTo(w - r, -w); shape.quadraticCurveTo(w, -w, w, -w + r); shape.lineTo(w, w - r);
     shape.quadraticCurveTo(w, w, w - r, w); shape.lineTo(-w + r, w); shape.quadraticCurveTo(-w, w, -w, w - r); shape.lineTo(-w, -w + r); shape.quadraticCurveTo(-w, -w, -w + r, -w);
@@ -297,33 +293,8 @@ export class Stage {
 
   // ---------------- avatars ----------------
   makeAvatar(shirt, skin, longHair) {
-    const g = new THREE.Group();
-    const shirtM = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.75 });
-    const skinM = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 });
-    const hairM = new THREE.MeshStandardMaterial({ color: '#1c130d', roughness: 0.7 });
-    const torso = new THREE.Group(); torso.position.y = 0.52; g.add(torso);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.48, 18), shirtM); body.position.y = 0.24; body.castShadow = true; torso.add(body);
-    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 10), shirtM); shoulders.scale.set(1.25, 0.55, 0.85); shoulders.position.y = 0.47; torso.add(shoulders);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 16), this.mats().gold); collar.rotation.x = Math.PI / 2; collar.position.y = 0.52; torso.add(collar);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.08, 10), skinM); neck.position.y = 0.55; torso.add(neck);
-    const head = new THREE.Group(); head.position.y = 0.68; torso.add(head);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 16), skinM); skull.scale.set(0.95, 1.08, 1); skull.castShadow = true; head.add(skull);
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.112, 20, 12, 0, Math.PI * 2, 0, Math.PI * (longHair ? 0.62 : 0.48)), hairM); hair.position.y = 0.012; hair.rotation.x = -0.25; head.add(hair);
-    if (longHair) { const back = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.2, 14, 1, true, Math.PI * 0.6, Math.PI * 0.8), hairM); back.position.set(0, -0.06, 0); back.rotation.y = Math.PI; head.add(back); }
-    const eyeM = new THREE.MeshBasicMaterial({ color: '#1a1410' });
-    for (const x of [-0.035, 0.035]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), eyeM); e.position.set(x, 0.01, -0.097); head.add(e); }
-    const arms = [];
-    for (const side of [-1, 1]) {
-      const sh = new THREE.Group(); sh.position.set(side * 0.19, 0.44, 0); torso.add(sh);
-      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.2, 4, 10), shirtM); upper.position.y = -0.13; sh.add(upper);
-      const elbow = new THREE.Group(); elbow.position.y = -0.25; sh.add(elbow);
-      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.18, 4, 10), shirtM); fore.position.y = -0.11; elbow.add(fore);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), skinM); hand.position.y = -0.23; elbow.add(hand);
-      sh.rotation.x = -0.55; elbow.rotation.x = -0.95;
-      arms.push({ sh, elbow });
-    }
-    g.userData = { torso, head, arms, act: 'idle', actT: 0, lean: 0, phase: Math.random() * 6, shirtM };
-    return g;
+    const hairs = ['#1c130d', '#2b1a10', '#120c08', '#3a2414'];
+    return makePerson(this, { shirt, skin, longHair, hair: hairs[Math.floor(Math.random() * hairs.length)] });
   }
 
   seatAvatar(entry, av, seat) {
@@ -646,9 +617,9 @@ export class Stage {
     this.camera.clearViewOffset();
     const portrait = this.H > this.W;
     this.hallYaw ??= 0;
-    const r = portrait ? 10.2 : 7.6; // stays inside the front wall (z = 9)
-    const target = new THREE.Vector3(0, portrait ? 0.2 : 0.5, portrait ? -2.6 : -2.2);
-    const pos = new THREE.Vector3(Math.sin(this.hallYaw) * r, portrait ? 4.6 : 3.0, target.z + Math.cos(this.hallYaw) * r);
+    const r = portrait ? 8.9 : 7.6; // stays inside the front wall (z = 9)
+    const target = new THREE.Vector3(0, portrait ? 0.0 : 0.5, portrait ? -2.8 : -2.2);
+    const pos = new THREE.Vector3(Math.sin(this.hallYaw) * r, portrait ? 3.5 : 3.0, target.z + Math.cos(this.hallYaw) * r);
     this.camera.fov = portrait ? 64 : 48; this.camera.updateProjectionMatrix();
     this.moveCamera(pos, target, instant ? 0 : 1.3);
   }
@@ -803,7 +774,13 @@ export class Stage {
       this.shake = Math.max(0, this.shake - dt);
       const s = this.shake * 0.004; this.camera.position.x += (Math.random() - 0.5) * s; this.camera.position.y += (Math.random() - 0.5) * s;
     }
-    this.renderer.render(this.scene, this.camera);
+    const spotWant = this.mode === 'game' ? 26 : 7; this.spot.intensity += (spotWant - this.spot.intensity) * Math.min(1, dt * 2);
+    if (this.composer) {
+      this.bloom.enabled = this.mode !== 'game'; // the board stays crisp while playing
+      this.bloom.strength = this.H > this.W ? 0.35 : 0.5;
+      this.grade.uniforms.strength.value = this.mode === 'game' ? 0.22 : 0.34;
+      this.composer.render(dt);
+    } else this.renderer.render(this.scene, this.camera);
     this.emit('frame', dt);
     // auto quality: step down when the device struggles
     if (this.autoQuality) {

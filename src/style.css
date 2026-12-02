@@ -249,3 +249,23 @@ svg { width: 22px; height: 22px; display: block; }
   .hall-title p { display: none; } .hall-title h1 { font-size: 22px; }
   .tlabel { padding: 5px 9px 6px; min-width: 0; } .tlabel small { display: none; } .tlabel b { font-size: 12px; }
 }
+
+/* very narrow phones (iPhone SE / small Android) */
+@media (max-width: 370px) {
+  .hall-top { left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); }
+  .hall-top .right { gap: 4px; }
+  .ibtn { width: 38px; height: 38px; border-radius: 12px; } .ibtn svg { width: 19px; height: 19px; }
+  .coins { height: 38px; padding: 0 9px 0 7px; gap: 5px; font-size: 14px; } .coin { width: 17px; height: 17px; }
+  .chip.profile .av { width: 30px; height: 30px; font-size: 18px; }
+  .hall-title p { font-size: 10px; letter-spacing: .08em; padding: 3px 10px; }
+  .hall-title h1 { font-size: 26px; }
+  .g-top .right { gap: 5px; }
+  .pp { padding: 6px; gap: 6px; } .pp .pav { width: 40px; height: 40px; font-size: 20px; } .pp .pav svg.ring { width: 48px; height: 48px; }
+}
+/* short landscape phones: the 3D crest is the title, keep the top bar clear */
+@media (orientation: landscape) and (max-height: 430px) {
+  .hall-title { display: none; }
+}
+/* large desktop monitors: scale the interface up so it stays readable */
+@media (min-width: 1700px) and (min-height: 950px) { #hall-ui, #game-ui, #modal-root, #sheet, #toasts { zoom: 1.2; } }
+@media (min-width: 2300px) and (min-height: 1250px) { #hall-ui, #game-ui, #modal-root, #sheet, #toasts { zoom: 1.45; } }

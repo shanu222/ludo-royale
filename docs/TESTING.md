@@ -6,6 +6,8 @@
 | `tests/dice.test.mjs` | 600 physics throws from every corner, at different strengths, with tokens in the way. The die always shows the number the game decided and always stays on the board. Average throw is 1.06 s; one simulation takes about 1 ms. | 600/600 |
 | `tests/e2e.py` | Real Chrome with WebGL: splash, hall, table labels, setup sheet, buying and equipping skins, daily challenges, settings, rules, the real ROLL button, tapping a 3D token, Android back button (pause, resume, stays in game), leave and resume after a page reload, Freeze and Shield cards, finishing a game (results, coins, stats), Team partner seating, Pass & Play names, Quick-mode turn timer. Then 5 screen sizes (360×740, 390×844, 844×390, 820×1180, 1920×1080): no overflow, board inside the safe area and large. | 77/77 |
 
+| `tests/responsive.py` | 11 screens: iPhone SE 320×568, 360×740, 390×844, Pixel 412×915, 430×932, SE landscape 568×320, 844×390, iPad 768×1024 and 1024×768, laptop 1366×768, 2560×1440. Checks the hall, setup sheet, table list, game HUD and pause menu: no overflow, no overlapping controls, board inside the safe area and large. | 110/110 |
+
 Bot strength (600 games each): Hard beats Easy 87%, Hard beats Normal 63%, Normal beats Easy 75%.
 
 ## Bugs found and fixed by the tests

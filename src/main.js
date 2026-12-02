@@ -115,7 +115,7 @@ function wireHall() {
   $('#btn-quick').onclick = () => { A.sfx.click(); const L = save.last; startTable({ tableId: 'classic', mode: 'classic', power: false, pass: false, players: L.players || 4, level: L.level || 'normal', color: L.color || 'red', fair: true, threeSixes: true }); };
   $('#btn-resume').onclick = () => { A.sfx.click(); resumeGame(); };
   $('#btn-tables').onclick = () => { A.sfx.click(); tablesModal(); };
-  const hint = () => { $('#hall-hint').textContent = innerHeight > innerWidth ? 'Tap a table or swipe to look around' : 'Tap a table to take a seat'; };
+  const hint = () => { $('#hall-hint').textContent = innerWidth < 400 ? 'Tap a table · swipe to look' : innerHeight > innerWidth ? 'Tap a table or swipe to look around' : 'Tap a table to take a seat'; };
   hint(); window.addEventListener('resize', hint);
   $('#btn-daily').onclick = () => { A.sfx.click(); dailyModal(); };
   $('#btn-shop').onclick = () => { A.sfx.click(); shopModal(); };
