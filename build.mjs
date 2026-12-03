@@ -26,7 +26,11 @@ const css = fonts + (await esbuild.transform(fs.readFileSync(path.join(root, 'sr
 
 const tpl = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
 const safeJs = js.replace(/<\/script/gi, '<\\/script');
+const API_URL = (process.env.API_URL || '').trim().replace(/\/+$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+if (API_URL && !/^https?:\/\//.test(API_URL)) { console.error('API_URL must start with https://'); process.exit(1); }
 const page = (withPwa) => tpl
+  .replace('/*CONFIG*/', () => `window.LR_API=${JSON.stringify(withPwa ? API_URL : '')};window.LR_PUBLIC_URL=${JSON.stringify(PUBLIC_URL)};`)
   .replace('<!--MANIFEST-->', () => withPwa ? '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png">' : '')
   .replace('/*CSS*/', () => css)
   .replace('/*JS*/', () => safeJs);
@@ -40,4 +44,5 @@ fs.writeFileSync(path.join(root, 'standalone/ludo-royale.html'), page(false));
 const version = crypto.createHash('sha1').update(html).digest('hex').slice(0, 10);
 fs.cpSync(path.join(root, 'public'), out, { recursive: true });
 fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(path.join(root, 'src/sw.js'), 'utf8').replace('__VERSION__', version));
+console.log(`API_URL: ${API_URL || '(not set: online play hidden)'}`);
 console.log(`built dist/index.html ${(html.length / 1024).toFixed(0)} KB (js ${(js.length / 1024).toFixed(0)} KB) version ${version}`);

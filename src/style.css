@@ -269,3 +269,39 @@ svg { width: 22px; height: 22px; display: block; }
 /* large desktop monitors: scale the interface up so it stays readable */
 @media (min-width: 1700px) and (min-height: 950px) { #hall-ui, #game-ui, #modal-root, #sheet, #toasts { zoom: 1.2; } }
 @media (min-width: 2300px) and (min-height: 1250px) { #hall-ui, #game-ui, #modal-root, #sheet, #toasts { zoom: 1.45; } }
+
+/* online */
+.btn.online { position: relative; color: #fff; background: linear-gradient(180deg, #4b7bd6 0%, #2a4fa3 55%, #1c3878 100%); border: 1px solid rgba(180,210,255,.5); box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4); }
+.btn.online .globe { font-size: 18px; }
+.btn.online .dot, .btn .dot { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 0 2px #1c0f09; }
+.modal.wide { width: min(560px, 100%); }
+.online .on-head { display: flex; align-items: center; gap: 12px; margin: 0 40px 12px 0; }
+.online .on-head .av { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 28px; background: rgba(0,0,0,.3); border: 1px solid var(--line); flex: none; }
+.online .on-head b { font-size: 17px; } .online .on-head small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; letter-spacing: .08em; }
+.live { color: #e9b44c; } .live.on { color: #4cd07d; }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff4d4d; color: #fff; font-style: normal; font-size: 11px; margin-left: 4px; }
+.on-card { padding: 14px; border-radius: 18px; background: rgba(0,0,0,.25); border: 1px solid rgba(228,183,90,.16); margin-top: 12px; }
+.on-card h3 { margin: 0 0 6px; font-family: var(--serif); font-size: 16px; color: #fff1cf; letter-spacing: .03em; }
+.on-card .muted { margin-bottom: 10px; font-size: 13px; }
+.on-card.center { text-align: center; }
+.on-card .acts { margin-top: 12px; } .acts.tight { margin-top: 8px !important; gap: 6px; }
+.joinrow { display: flex; gap: 8px; margin-top: 12px; } .joinrow .inp { flex: 1; min-width: 0; text-transform: uppercase; }
+.codebig { display: flex; justify-content: center; gap: 6px; margin: 10px 0 4px; }
+.codebig span { width: 42px; height: 52px; border-radius: 12px; display: grid; place-items: center; font-family: var(--serif); font-weight: 800; font-size: 26px; color: #2a1704; background: linear-gradient(180deg, #fff0bf, #d9a645); box-shadow: 0 4px 10px rgba(0,0,0,.4); }
+.seats { display: grid; gap: 6px; margin-top: 12px; }
+.seatrow, .frow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.04); }
+.seatrow > i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.seatrow .em, .frow .em { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.seatrow b { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: rgba(255,255,255,.1); color: #f0e2c8; }
+.tag.gold { background: var(--gold); color: #2a1704; } .tag.dim { opacity: .6; }
+.mini { width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.08); color: #f0e2c8; flex: none; font-size: 13px; }
+.frow { margin-top: 6px; } .frow .fi { flex: 1; min-width: 0; } .frow .fi b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow small { font-size: 12px; } .st-online, .st-playing { color: #4cd07d; } .st-offline { color: var(--muted); }
+.codeline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .codeline b { font-size: 20px; color: var(--gold2); flex: 1; }
+.small-note { font-size: 12px !important; margin: 8px 0 0 !important; }
+.spinner { width: 46px; height: 46px; margin: 6px auto 12px; border-radius: 50%; border: 4px solid rgba(228,183,90,.2); border-top-color: var(--gold); animation: spin360 1s linear infinite; }
+@keyframes spin360 { to { transform: rotate(360deg); } }
+@media (max-width: 370px) { .codebig span { width: 36px; height: 46px; font-size: 22px; } .hall-bottom .btn.big { min-height: 48px; font-size: 15px; padding: 0 16px; } }
+.joinrow .inp::placeholder { text-transform: none; letter-spacing: normal; font-family: var(--sans); }

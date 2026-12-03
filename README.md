@@ -36,6 +36,18 @@ Built by Resilience Technologies Labs.
 - **Fair dice (optional):** after 3 turns stuck in base, a 6 becomes more likely.
 - **Bot skill:** Easy, Normal or Hard. In 600 test games, Hard beat Easy 87% of the time and Normal 63%.
 
+**Online play** (Railway server)
+- **Accounts:** a guest account is created with one tap, with no email needed. Each player gets a friend code such as `LR-K7P2QX`.
+- **Friends:** send friend requests by code, accept or decline them, and see who is online or in a game.
+- **Invites:** invite a friend straight to your table; they get a popup with a Join button.
+- **Private rooms:** 6-letter room codes for Classic, Quick, Power or Team 2v2, with a share link and host controls (add a bot, remove a seat, start).
+- **Quick match:** 2 or 4 players. Clearly labelled bots fill empty seats after 20 seconds.
+- **Fair play:** the server rolls every die and checks every move, so players can't cheat by changing the page.
+- **Turns and connections:**
+  - Each turn has a 20-second timer, after which auto-play takes over.
+  - If you lose your connection, a bot covers your turns until you reconnect, and reloading the app takes you back to the same table.
+- **Safe reactions:** a fixed list of emoji and phrases with no free-text chat, and player names are checked for offensive words.
+
 **Progress and settings**
 - Coins earned by playing, a Royal Shop (dice, tokens, table felt), 3 daily challenges, and stats with win streaks. No real-money purchases.
 - **Save and resume:** the game saves after every move and survives closing the app or a crash.
@@ -56,7 +68,10 @@ src/hall.js       hall architecture, rugs, curtains, decor, seated players
 src/textures.js   procedural board, marble, wood, felt, dice textures
 src/audio.js      generated sound effects + lounge music (Web Audio)
 src/store.js      coins, skins, stats, daily challenges, saved game
-src/main.js       app controller: hall, setup, turn loop, HUD, menus
+src/main.js       app controller: hall, setup, turn loop, HUD, menus, online lobby
+src/net.js        online account, REST calls, auto-reconnecting WebSocket
+src/online-shared.js  avatars, reactions, name rules (used by browser and server)
+server/           Railway game server: index.js (REST), hub.js (rooms, matchmaking, games), db.js, migrations/
 src/index.html    page template          src/style.css   UI styles
 build.mjs         bundles everything into one dist/index.html (+ PWA files)
 tests/            engine, dice and end-to-end tests
@@ -68,10 +83,11 @@ npm install
 npm run build      # -> dist/ (deploy this) and standalone/ludo-royale.html
 npm test           # rules engine (2,400 simulated full games) + dice physics
 npm run serve      # http://localhost:4400
+npm run test:server # 46 backend checks: accounts, friends, rooms, full online games, reconnect (needs Postgres)
+python3 tests/online.e2e.py  # 27 checks with two real browsers playing online
+npm start          # run the game server locally (needs DATABASE_URL)
 npm run test:e2e   # 77 browser checks (needs Python Playwright + Chrome)
 python3 tests/responsive.py   # 110 layout checks on 11 screens, from a 320 px phone to a 2560 px monitor
 ```
 
-**Backend:** none is needed. The game, the bots and every player's progress run on the device, so there is no Railway service and no database. A backend only becomes necessary for online play with friends or global leaderboards.
-
-See `docs/DEPLOYMENT.md` for Vercel and `docs/ANDROID.md` for the APK/AAB.
+See `docs/DEPLOYMENT.md` for Railway and Vercel and `docs/ANDROID.md` for the APK/AAB.
