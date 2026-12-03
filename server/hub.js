@@ -3,7 +3,7 @@
 import { WebSocketServer } from 'ws';
 import crypto from 'node:crypto';
 import * as E from '../src/engine.js';
-import { EMOTES, AVATARS, seatColors, ONLINE_MODES } from '../src/online-shared.js';
+import { EMOTES, AVATARS, seatColors, ONLINE_MODES, cleanChat } from '../src/online-shared.js';
 import { config, originAllowed } from './config.js';
 import * as db from './db.js';
 
@@ -113,6 +113,7 @@ async function handle(ws, m) {
     case 'invite': return invite(ws, uid, String(m.userId || ''));
     case 'roll': case 'move': case 'card': case 'pass': return gameAction(uid, m);
     case 'emote': return emote(uid, m.i | 0);
+    case 'chat': return chat(ws, uid, m.text);
     default: return undefined;
   }
 }
@@ -318,7 +319,7 @@ function playerOf(room, uid) { const si = room.seats.findIndex((s) => s.userId =
 
 function sendGame(room, uid, why) {
   const p = playerOf(room, uid); if (!p) return;
-  sendTo(uid, { type: 'game', why, code: room.code, mode: room.mode, kind: room.kind, state: room.game, you: p.id, seats: seatViews(room), deadline: room.deadline });
+  sendTo(uid, { type: 'game', why, code: room.code, mode: room.mode, kind: room.kind, state: room.game, you: p.id, seats: seatViews(room), deadline: room.deadline, chat: room.chat || [] });
 }
 function broadcastSeats(room) { if (!room.game) return; const seats = seatViews(room); for (const s of room.seats) if (s.userId && !s.left) sendTo(s.userId, { type: 'seats', seats }); }
 
@@ -438,6 +439,22 @@ function emote(uid, i) {
   const now = Date.now(); if (seat.lastEmote && now - seat.lastEmote < 1200) return; seat.lastEmote = now;
   const p = playerOf(room, uid);
   for (const s of room.seats) if (s.userId && !s.left) sendTo(s.userId, { type: 'emote', pi: p.id, i });
+}
+
+// Table chat: only players at the same table, filtered, rate-limited; last 40 messages kept for reconnects.
+function chat(ws, uid, raw) {
+  const room = rooms.get(userRoom.get(uid));
+  if (!room || (room.status !== 'playing' && room.status !== 'lobby')) return;
+  const seat = room.seats.find((s) => s.userId === uid); if (!seat || seat.left) return;
+  const now = Date.now();
+  seat.chatT = (seat.chatT || []).filter((t) => now - t < 30000);
+  if (seat.chatT.length >= 8 || (seat.lastChat && now - seat.lastChat < 1200)) return send(ws, { type: 'error', code: 'slow_chat', msg: 'You are sending messages too fast.' });
+  const text = cleanChat(raw); if (!text) return;
+  seat.chatT.push(now); seat.lastChat = now;
+  const p = room.game ? playerOf(room, uid) : null;
+  const msg = { type: 'chat', id: ++room.seq, userId: uid, pi: p ? p.id : null, name: seat.name, avatar: seat.avatar, text, at: now };
+  room.chat = (room.chat || []).concat([msg]).slice(-40);
+  for (const s of room.seats) if (s.userId && !s.left) sendTo(s.userId, msg);
 }
 
 // If every human has left (or stayed away for 2 minutes), the game is closed.

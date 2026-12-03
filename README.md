@@ -27,7 +27,7 @@ Built by Resilience Technologies Labs.
 - **Real dice:** every throw is a physics simulation (cannon-es), so the die bounces off the board edges and the tokens. The number is decided fairly first, then the die is oriented so that face lands on top. This is tested 600 times per run.
 - **Tokens:** they hop square by square, captured tokens fly back to base, and finished tokens gather in the centre.
 - **Opponents:** bot players sit at the table as avatars. They lean in on their turn, throw, cheer and sulk.
-- **Controls:** tap ROLL, swipe up on the board, shake the phone (optional), or press Space.
+- **Controls:** tap ROLL, swipe up on the board, shake the phone (optional), or press Space. You choose every move yourself: on a 6, every token in base lights up so you pick which one comes out. Auto-move is off by default and can be turned on in Settings.
 - **Two camera views:** seat view and top view. The board is always fitted between the HUD bars on any screen.
 
 **Rules and options**
@@ -48,7 +48,10 @@ Built by Resilience Technologies Labs.
 - **Turns and connections:**
   - Each turn has a 20-second timer, after which auto-play takes over.
   - If you lose your connection, a bot covers your turns until you reconnect, and reloading the app takes you back to the same table.
-- **Safe reactions:** a fixed list of emoji and phrases with no free-text chat, and player names are checked for offensive words.
+- **Table chat:** players at the same table can chat (up to 80 characters) or tap quick reactions. Messages also pop up over the sender's panel, and an unread badge shows on the chat button.
+  - **Chat safety:** bad words are masked, and links, phone numbers, emails and @handles are blocked, so players can't move each other to other apps. Messages are rate-limited, and players can mute or block anyone. Table chat can be switched off in Settings.
+- **Player cards:** tap any player's panel at the table to see their progress and to add them as a friend, accept their request, mute or block them.
+- **Names:** player names are checked for offensive words.
 
 **Progress and settings**
 - Coins earned by playing, a Royal Shop (dice, tokens, table felt), 3 daily challenges, and stats with win streaks. No real-money purchases.
@@ -85,8 +88,8 @@ npm install
 npm run build      # -> dist/ (deploy this) and standalone/ludo-royale.html
 npm test           # rules engine (2,400 simulated full games) + dice physics
 npm run serve      # http://localhost:4400
-npm run test:server # 61 backend checks: accounts, friends, rooms, full online games, reconnect (needs Postgres)
-python3 tests/online.e2e.py  # 35 checks with three real browsers playing online
+npm run test:server # 64 backend checks: accounts, friends, rooms, full online games, reconnect (needs Postgres)
+python3 tests/online.e2e.py  # 41 checks with three real browsers playing online
 npm start          # run the game server locally (needs DATABASE_URL)
 npm run test:e2e   # 77 browser checks (needs Python Playwright + Chrome)
 python3 tests/responsive.py   # 110 layout checks on 11 screens, from a 320 px phone to a 2560 px monitor

@@ -29,6 +29,7 @@
     <symbol id="i-smile" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 18a6 6 0 0 1-5.2-3h10.4A6 6 0 0 1 12 18Z"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path fill="currentColor" d="m14.7 5.3 1.4 1.4L10.8 12l5.3 5.3-1.4 1.4L8 12z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path fill="currentColor" d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
   </defs>
 </svg>
@@ -77,6 +78,7 @@
     <div class="g-mode" id="g-mode">Classic Ludo</div>
     <div class="right">
       <button class="ibtn" id="g-emoji" aria-label="Send a reaction"><svg><use href="#i-smile"/></svg></button>
+      <button class="ibtn" id="g-chat" aria-label="Table chat" hidden><svg><use href="#i-chat"/></svg><i class="badge" id="chat-badge" hidden>0</i></button>
       <button class="ibtn" id="g-view" aria-label="Change view"><svg><use href="#i-eye"/></svg></button>
       <button class="ibtn" id="g-sound" aria-label="Sound on or off"><svg><use href="#i-sound"/></svg></button>
     </div>
@@ -93,6 +95,12 @@
     <p class="hint" id="g-hint">Tap ROLL or swipe up on the board</p>
   </div>
   <div class="emoji-pick" id="emoji-pick" hidden></div>
+  <section class="chat-panel" id="chat-panel" hidden aria-label="Table chat">
+    <header><b>Table chat</b><small>Only players at this table can see messages</small><button class="ibtn" id="chat-x" aria-label="Close chat"><svg><use href="#i-close"/></svg></button></header>
+    <div class="chat-list" id="chat-list" aria-live="polite"></div>
+    <div class="chat-quick" id="chat-quick"></div>
+    <form class="chat-form" id="chat-form" autocomplete="off"><input class="inp" id="chat-input" maxlength="80" placeholder="Say something nice…" enterkeyhint="send"><button class="btn gold" type="submit">Send</button></form>
+  </section>
 </div>
 
 <div id="toasts" aria-live="polite"></div>

@@ -88,9 +88,27 @@ with sync_playwright() as p:
     A.wait_for_timeout(800)
     ma, mb = A.evaluate("LR.G.s.moves"), B.evaluate("LR.G.s.moves")
     check(abs(ma - mb) <= 1, f'both boards in sync (moves {ma} vs {mb})')
+    # table chat: filtered message reaches the other player, bubble + badge
+    A.click('#g-chat'); check(A.is_visible('#chat-panel'), 'chat panel opens')
+    A.fill('#chat-input', 'Good luck Sara! my number 0300 1234567'); A.click('#chat-form button')
+    check(wait_for(B, "[...document.querySelectorAll('#chat-list .chat-msg span:last-child')].some(e=>e.textContent==='Good luck Sara! my number ***')", 8000), 'chat message arrives, phone number hidden')
+    check(wait_for(B, "!document.querySelector('#chat-badge').hidden", 5000), 'unread badge on the chat button')
+    A.screenshot(path=f'{SHOTS}/10-chat.png'); A.click('#chat-x')
+    # player card at the table -> friend request (A and B are already friends) / mute
+    pid = B.evaluate("String(LR.G.s.players.findIndex((p,i)=>LR.G.seats.find(s=>s.pi===i&&s.userId===LR.ON.user.id)===undefined && LR.G.seats.find(s=>s.pi===i&&s.userId)))")
+    B.click(f'.pp[data-pi="{pid}"]'); B.wait_for_timeout(300)
+    check(B.is_visible('.pcard-modal') and 'Friends' in B.inner_text('.pcard-modal'), 'player card shows the friend status')
+    B.screenshot(path=f'{SHOTS}/11-player-card.png')
+    B.click('.modal [data-a="mute"]')
+    A.fill('#chat-input', 'can you see this?') if A.is_visible('#chat-input') else None
+    A.click('#g-chat'); A.fill('#chat-input', 'can you see this?'); A.click('#chat-form button'); A.click('#chat-x')
+    B.wait_for_timeout(1500)
+    check(not B.evaluate("[...document.querySelectorAll('#chat-list span:last-child')].some(e=>e.textContent==='can you see this?')"), 'muted player messages are hidden')
     # reactions
-    A.click('#g-emoji'); A.click('#emoji-pick button:nth-child(2)')
-    check(wait_for(B, "!!document.querySelector('.pp .bubble')", 6000), 'reaction appears for the other player')
+    B.click(f'.pp[data-pi="{pid}"]'); B.wait_for_timeout(300); B.click('.modal [data-a="mute"]')  # unmute
+    B.evaluate("window.__bub=[]; new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.classList&&n.classList.contains('bubble')) window.__bub.push(n.textContent)}))).observe(document.querySelector('#game-ui'),{subtree:true,childList:true})")
+    A.click('#g-chat'); A.click('#chat-quick button:nth-child(2)'); A.click('#chat-x')
+    check(wait_for(B, "window.__bub.includes('😂')", 8000), 'reaction appears for the other player')
 
     # B reloads mid-game -> comes back to the same table
     B.reload(); B.wait_for_function('window.LR && LR.stage', timeout=30000)
@@ -118,6 +136,12 @@ with sync_playwright() as p:
     B.screenshot(path=f'{SHOTS}/9-game-request.png')
     B.click('.modal [data-a="join"]')
     check(wait_for(Cp, "LR.G && LR.G.online && LR.G.s.players.length===2", 15000) and wait_for(B, "LR.G && LR.G.online && LR.G.s.players.length===2", 15000), 'accepted request starts a 1v1 game for both')
+    # friend request from the table to a non-friend
+    zp = B.evaluate("String(LR.G.s.players.find(p=>p.name==='Zoya').id)")
+    B.click(f'.pp[data-pi="{zp}"]'); B.wait_for_timeout(300)
+    if B.is_visible('.modal [data-a^="acc:"]'): B.click('.modal [data-a^="acc:"]')
+    else: B.click('.modal [data-a^="friend:"]')
+    check(wait_for(Cp, "LR.ON.friends.friends.some(x=>x.name==='Sara') || LR.ON.friends.incoming.some(x=>x.name==='Sara')", 8000), 'friend request / accept from the table works')
     Cp.evaluate("LR.leaveTable(false)"); B.evaluate("LR.leaveTable(false)")
     # block: Sara blocks Zoya -> Zoya no longer sees her
     B.click('#btn-online'); B.wait_for_timeout(400); B.click('.modal [data-a="tab:players"]')

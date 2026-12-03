@@ -19,7 +19,7 @@ const DEFAULT = () => ({
   coins: 200,
   owned: { dice: ['ivory'], felt: ['emerald'], tokens: ['pawn'] },
   equip: { dice: 'ivory', felt: 'emerald', tokens: 'pawn' },
-  settings: { sfx: true, music: true, vibrate: true, quality: 'auto', speed: 'normal', autoMove: true, shake: false, hints: true },
+  settings: { sfx: true, music: true, vibrate: true, quality: 'auto', speed: 'normal', autoMove: false, shake: false, hints: true, chat: true },
   stats: { games: 0, wins: 0, captures: 0, sixes: 0, home: 0, powers: 0, streak: 0, bestStreak: 0 },
   daily: null,
   game: null,
@@ -36,6 +36,7 @@ export function load() {
   // merge new defaults into old saves
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   for (const k of ['profile', 'settings', 'stats', 'owned', 'equip', 'last']) s[k] = { ...d[k], ...s[k] };
+  if (s.settings.autoMoveV !== 2) { s.settings.autoMove = false; s.settings.autoMoveV = 2; }
   mem = s; rollDaily();
   return mem;
 }

@@ -4,7 +4,7 @@ import { Stage, TABLES, SKINS } from './scene.js';
 import * as A from './audio.js';
 import * as ST from './store.js';
 import * as NET from './net.js';
-import { EMOTES, cleanName } from './online-shared.js';
+import { EMOTES, cleanName, cleanChat } from './online-shared.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -48,7 +48,7 @@ async function boot() {
   stage.autoQuality = save.settings.quality === 'auto';
   stage.speed = speed();
   setFill(60, 'Lighting the chandeliers…');
-  wireStage(); buildLabels(); wireHall(); wireGame();
+  wireStage(); buildLabels(); wireHall(); wireGame(); wireChat();
   await frame(); await frame();
   setFill(100, 'Ready');
   const go = $('#sp-go'); go.hidden = false; $('#sp-note').textContent = 'Best with sound on';
@@ -225,6 +225,8 @@ function startGame(cfg, s, resumed = false, online = null) {
   $('#g-mode').textContent = (t ? t.title : 'Ludo') + (cfg.power && cfg.tableId !== 'power' ? ' · Power' : '');
   buildPanels(); relayout(); updatePanels(); updateSoundBtn();
   syncGuard();
+  $('#g-chat').hidden = !online || !save.settings.chat; $('#g-emoji').hidden = !!online && save.settings.chat;
+  chatReset(online ? online.chat || [] : []);
   if (online) { bigCall(online.why === 'sync' ? 'Reconnected' : 'Good luck!'); onlineStep(G); return; }
   if (resumed) toast('Welcome back. Your game is restored.');
   else bigCall(cfg.pass ? 'Let’s play!' : 'Good luck!');
@@ -317,7 +319,7 @@ function humanWait(g, type) {
     g.wait = { type, resolve: wrapped, pi: p.id, since: Date.now() };
     setRoll(type === 'roll');
     const who = G.cfg.pass ? `${esc(p.name)}, ` : '';
-    $('#g-hint').textContent = type === 'roll' ? `${who}tap ROLL or swipe up on the board` : type === 'move' ? `${who}tap a glowing token to move it` : 'No moves. Use your Reroll card or wait.';
+    $('#g-hint').textContent = type === 'roll' ? `${who}tap ROLL or swipe up on the board` : type === 'move' ? `${who}${g.s.roll === 6 && E.controlled(g.s).tokens.some((t) => t < 0) ? 'tap any glowing token: bring one out or move one' : 'tap a glowing token to move it'}` : 'No moves. Use your Reroll card or wait.';
     if (type === 'roll') { A.sfx.yourTurn(); vib(25); }
     if (type === 'roll' && g.online) $('#g-hint').textContent = 'Your turn: tap ROLL or swipe up';
     updateCardBtn();
@@ -396,12 +398,12 @@ async function runGame(g) {
           }
           const canReroll = p.card === 'reroll' && E.canUseCard(s);
           if (moves.length === 1 && save.settings.autoMove && !canReroll) {
-            stage.setMovable(moves); $('#g-hint').textContent = 'Moving your only token…';
+            stage.setMovable(movable(s, moves)); $('#g-hint').textContent = 'Moving your only token…';
             await wait(420 / speed()); stage.setMovable([]);
             if (!alive(g, id) || g.paused) continue;
             await doMove(g, moves[0].ti); continue;
           }
-          stage.setMovable(moves);
+          stage.setMovable(movable(s, moves));
           const r = await humanWait(g, 'move');
           stage.setMovable([]);
           if (!alive(g, id) || r === 'refresh' || s.phase !== 'move') continue;
@@ -436,6 +438,16 @@ async function doMove(g, ti) {
   await playEvents(g, ev);
 }
 
+// Every token that can make a legal move glows, including each token waiting in base on a 6,
+// so the player chooses exactly which token to bring out or move.
+function movable(s, moves) {
+  const out = []; const seen = new Set();
+  for (const m of moves) {
+    const who = s.players[m.pi];
+    who.tokens.forEach((t, ti) => { const k = m.pi + ':' + ti; if (t === m.from && !seen.has(k)) { seen.add(k); out.push({ pi: m.pi, ti }); } });
+  }
+  return out;
+}
 function isMe(pi) { if (G.online) return pi === G.viewerId; const p = G.s.players[pi]; return p && p.kind === 'human' && !G.cfg.pass; }
 function botSay(pi, list, chance) { if (G.online) return; const p = G.s.players[pi]; if (p?.kind === 'bot' && Math.random() < chance) setTimeout(() => G && bubble(pi, list[Math.floor(Math.random() * list.length)]), 350); }
 
@@ -562,7 +574,7 @@ async function cardFlow() {
       if (b) args = { ti: a.ti, target: b.pi, tti: b.ti };
     }
   }
-  if (!args || G !== g) { updateCardBtn(); if (g.wait?.type === 'move') stage.setMovable(E.legalMoves(s)); return; }
+  if (!args || G !== g) { updateCardBtn(); if (g.wait?.type === 'move') stage.setMovable(movable(s, E.legalMoves(s))); return; }
   if (g.online) { stage.setMovable([]); if (NET.send({ t: 'card', args })) g.wait?.resolve('sent'); else toast('Reconnecting… try again in a moment'); return; }
   const ev = E.useCard(s, args);
   if (!ev.length) { toast('That card cannot be used there'); return; }
@@ -665,7 +677,7 @@ function leaveTable(keep) {
   g.wait?.resolve('refresh'); g.picking?.(null);
   G = null;
   stage.endGame(); stage.overview(false);
-  $('#emoji-pick').hidden = true;
+  $('#emoji-pick').hidden = true; chatOpen(false); $('#g-chat').hidden = true;
   showHall();
   if (keep && save.game) toast('Game saved. Tap Resume to continue.');
 }
@@ -770,7 +782,8 @@ function onNet(m) {
     case 'game': onGameMsg(m); break;
     case 'events': if (G?.online) enqueueOnline(G, m); break;
     case 'seats': if (G?.online) { G.seats = m.seats; updatePanels(); } break;
-    case 'emote': if (G?.online) { bubble(m.pi, EMOTES[m.i] || ''); A.sfx.emoji(); } break;
+    case 'emote': if (G?.online && !isMutedPi(m.pi)) { bubble(m.pi, EMOTES[m.i] || ''); A.sfx.emoji(); } break;
+    case 'chat': if (G?.online) chatAdd(m); break;
     case 'error': toast(m.msg || 'Something went wrong'); if (G?.online && (m.code === 'not_turn' || m.code === 'bad_move')) { G.serverWaitSince = 0; onlineStep(G); } break;
     default: break;
   }
@@ -965,12 +978,104 @@ async function onlineAction(a) {
   refreshOnline();
 }
 
+
+// ---- table chat + player cards (online) ----
+const CHAT = { list: [], unread: 0, seen: new Set() };
+let MUTED = new Set(); try { MUTED = new Set(JSON.parse(localStorage.getItem('ludoroyale.muted') || '[]')); } catch (e) { /* ignore */ }
+const saveMuted = () => { try { localStorage.setItem('ludoroyale.muted', JSON.stringify([...MUTED])); } catch (e) { /* ignore */ } };
+const seatOfPi = (pi) => (G?.seats || []).find((x) => x.pi === pi);
+const isMutedPi = (pi) => { const sv = seatOfPi(pi); return !!(sv && sv.userId && MUTED.has(sv.userId)) || MUTED.has('pi:' + G?.code + ':' + pi); };
+
+function chatReset(list, keepOpen) {
+  CHAT.list = []; CHAT.seen = new Set(); CHAT.unread = 0;
+  $('#chat-list').innerHTML = '';
+  for (const m of list) chatAdd(m, true);
+  if (!keepOpen) chatOpen(false);
+  chatBadge();
+}
+function chatBadge() { const b = $('#chat-badge'); b.hidden = !CHAT.unread; b.textContent = CHAT.unread > 9 ? '9+' : CHAT.unread; }
+function chatAdd(m, quiet) {
+  if (CHAT.seen.has(m.id)) return; CHAT.seen.add(m.id);
+  if (save.settings.chat === false || MUTED.has(m.userId)) return;
+  const mine = ON.user && m.userId === ON.user.id;
+  CHAT.list.push(m);
+  const el = document.createElement('div'); el.className = 'chat-msg' + (mine ? ' me' : '');
+  el.innerHTML = `<span class="em">${esc(m.avatar || '🙂')}</span><div class="bub"><b>${mine ? 'You' : esc(m.name)}</b><span></span></div>`;
+  $('span:last-child', el).textContent = m.text;
+  const list = $('#chat-list'); list.appendChild(el);
+  while (list.children.length > 60) list.firstChild.remove();
+  list.scrollTop = list.scrollHeight;
+  if (quiet) return;
+  if (!mine && m.pi != null) bubble(m.pi, m.text.length > 42 ? m.text.slice(0, 40) + '…' : m.text);
+  if ($('#chat-panel').hidden && !mine) { CHAT.unread++; chatBadge(); A.sfx.emoji(); }
+}
+function chatOpen(on) {
+  const p = $('#chat-panel'); if (!p) return;
+  p.hidden = !on;
+  if (on) { CHAT.unread = 0; chatBadge(); const l = $('#chat-list'); if (!l.children.length) l.innerHTML = '<p class="chat-empty">Say hello to the table 👋<br>Be kind: no personal details or links.</p>'; l.scrollTop = l.scrollHeight; }
+}
+function sendChat(text) {
+  const t = cleanChat(text); if (!t) return false;
+  if (!NET.send({ t: 'chat', text: t })) { toast('Reconnecting… try again in a moment'); return false; }
+  return true;
+}
+function wireChat() {
+  $('#g-chat').onclick = () => { A.sfx.click(); chatOpen($('#chat-panel').hidden); };
+  $('#chat-x').onclick = () => { A.sfx.click(); chatOpen(false); };
+  $('#chat-quick').innerHTML = EMOTES.map((e, i) => `<button type="button" class="${i < 8 ? 'e' : ''}" data-i="${i}">${e}</button>`).join('');
+  $('#chat-quick').onclick = (e) => { const b = e.target.closest('button'); if (!b || !G?.online) return; A.sfx.emoji(); NET.send({ t: 'emote', i: +b.dataset.i }); };
+  $('#chat-form').onsubmit = (e) => { e.preventDefault(); const i = $('#chat-input'); if (sendChat(i.value)) { i.value = ''; const l = $('#chat-list'); const em = $('.chat-empty', l); if (em) em.remove(); } };
+  // tap a player's panel to see their card
+  $$('.pp').forEach((el) => el.addEventListener('click', () => { if (G?.online && el.dataset.pi !== undefined) playerCard(+el.dataset.pi); }));
+}
+
+function playerCard(pi) {
+  const g = G; const p = g.s.players[pi]; if (!p) return;
+  const sv = seatOfPi(pi) || {}; const uid = sv.userId;
+  const meSeat = pi === g.viewerId;
+  const fr = ON.friends; const isFriend = uid && fr.friends.some((x) => x.id === uid);
+  const sent = uid && fr.outgoing.some((x) => x.id === uid); const theyAsked = uid && fr.incoming.find((x) => x.id === uid);
+  const muted = isMutedPi(pi);
+  const status = meSeat ? 'This is you' : sv.left ? 'Away' : sv.online === false ? 'Reconnecting…' : 'Playing at your table';
+  let acts = '';
+  if (!meSeat) {
+    if (uid) {
+      if (isFriend) acts += '<button class="btn ghost" disabled>Friends ✓</button>';
+      else if (theyAsked) acts += `<button class="btn gold" data-a="acc:${theyAsked.requestId}">Accept friend request</button>`;
+      else if (sent) acts += '<button class="btn ghost" disabled>Friend request sent</button>';
+      else acts += `<button class="btn gold" data-a="friend:${uid}">Add friend</button>`;
+    }
+    acts += `<button class="btn ghost" data-a="mute">${muted ? 'Unmute' : 'Mute'}</button>`;
+    if (uid) acts += '<button class="btn ghost" data-a="block">Block</button>';
+  }
+  const md = modal(`<div class="pcard-modal" style="--pc: var(--${p.color})"><div class="who"><span class="em">${esc(p.avatar || '🙂')}</span><div><b>${esc(p.name)}</b><small>${CNAME[p.color]} · ${status}</small></div></div>
+    <div class="stats"><div><b>${p.tokens.filter((t) => t === E.HOME).length}/${p.tokens.length}</b><small>Home</small></div><div><b>${p.stats.captures}</b><small>Captures</small></div><div><b>${p.stats.sixes}</b><small>Sixes</small></div></div>
+    ${acts ? `<div class="menu-list">${acts}</div>` : ''}</div>`, {
+    onAction: async (a, close) => {
+      const [op, arg] = a.split(':');
+      if (op === 'friend') { try { const j = await NET.request('/api/friends/request', { method: 'POST', body: { userId: arg } }); toast(j.status === 'accepted' ? `You and ${p.name} are now friends` : `Friend request sent to ${p.name}`, 'gold'); loadFriends(); } catch (e) { toast(e.message); } close(); }
+      if (op === 'acc') { try { await NET.request('/api/friends/respond', { method: 'POST', body: { requestId: arg, accept: true } }); toast(`You and ${p.name} are now friends`, 'gold'); loadFriends(); } catch (e) { toast(e.message); } close(); }
+      if (op === 'mute') {
+        const key = uid || 'pi:' + g.code + ':' + pi;
+        if (MUTED.has(key)) { MUTED.delete(key); toast(`${p.name} unmuted`); } else { MUTED.add(key); toast(`${p.name} muted. You won't see their messages or reactions.`); }
+        saveMuted(); close();
+      }
+      if (op === 'block') confirmModal(`Block ${esc(p.name)}?`, 'You won’t see their messages, and they can’t send you requests. The game continues.', 'Block', async () => {
+        try { await NET.request('/api/blocks', { method: 'POST', body: { userId: uid } }); MUTED.add(uid); saveMuted(); toast(`${p.name} blocked`); loadFriends(); } catch (e) { toast(e.message); }
+        close();
+      });
+    },
+  });
+  void md;
+}
+
 // ---- online game at the table ----
 function onGameMsg(m) {
   ON.queue = null;
   if (G && G.online && G.code === m.code) { // re-sync after reconnect
     G.wait?.resolve('refresh'); G.picking?.(null);
     Object.assign(G, { s: m.state, seats: m.seats, deadline: m.deadline, pending: 0, queue: Promise.resolve(), serverWaitSince: 0 });
+    chatReset(m.chat || [], true);
     stage.layoutTokens(G.s, true); stage.updateOrbs(G.s); updatePanels(); onlineStep(G);
     return;
   }
@@ -1036,12 +1141,12 @@ async function onlineStep(g) {
     if (!moves.length) { await humanWait(g, 'noMove'); return; }
     const canReroll = cur.card === 'reroll' && E.canUseCard(s);
     if (moves.length === 1 && save.settings.autoMove && !canReroll) {
-      stage.setMovable(moves); $('#g-hint').textContent = 'Moving your only token…';
+      stage.setMovable(movable(s, moves)); $('#g-hint').textContent = 'Moving your only token…';
       await wait(380); stage.setMovable([]);
       if (G === g && g.s === s && !g.serverWaitSince) sendOnline(g, { t: 'move', ti: moves[0].ti });
       return;
     }
-    stage.setMovable(moves);
+    stage.setMovable(movable(s, moves));
     const r = await humanWait(g, 'move');
     stage.setMovable([]);
     if (G === g && g.s === s && r && r.ti !== undefined) sendOnline(g, { t: 'move', ti: r.ti });
@@ -1095,6 +1200,7 @@ function settingsModal() {
     ${tog('vibrate', 'Vibration', 'Feel captures and sixes.', st.vibrate)}
     ${tog('autoMove', 'Auto-move', 'Move automatically when only one token can move.', st.autoMove)}
     ${tog('shake', 'Shake to roll', 'Shake your phone to throw the dice.', st.shake)}
+    ${tog('chat', 'Table chat', 'Chat with players at your online table. Turn off to hide all messages.', st.chat !== false)}
     <div class="field"><label>Game speed</label>${seg('speed', [['normal', 'Normal'], ['fast', 'Fast']], st.speed)}</div>
     <div class="field"><label>Graphics</label>${seg('quality', [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], st.quality)}</div>
     <div class="acts"><button class="btn ghost" data-a="profile">Edit profile</button><button class="btn ghost" data-a="reset">Reset progress</button></div>
@@ -1111,6 +1217,7 @@ function settingsModal() {
     $$('.sw', card).forEach((b) => b.onclick = async () => {
       const k = b.dataset.t; st[k] = !st[k];
       if (k === 'sfx') A.setSfx(st.sfx);
+      if (k === 'chat' && G?.online) { $('#g-chat').hidden = !st.chat; $('#g-emoji').hidden = st.chat; if (!st.chat) chatOpen(false); }
       if (k === 'music') { A.initAudio(); A.setMusic(st.music); }
       if (k === 'shake' && st.shake && typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch (e) { /* denied */ } }
       ST.save(); A.sfx.click(); refresh();
@@ -1230,6 +1337,7 @@ function syncGuard() { if (needGuard() && !guard) { history.pushState({ guard: 1
 window.addEventListener('popstate', () => {
   guard = false;
   const top = modals[modals.length - 1];
+  if (!top && !$('#chat-panel').hidden) { chatOpen(false); syncGuard(); return; }
   if (top) { if (!top.opts.noClose) top.close(); }
   else if (!$('#sheet').hidden) closeSetup();
   else if (G) openPause();

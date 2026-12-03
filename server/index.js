@@ -62,7 +62,7 @@ async function route(req, res, url) {
   }
 
   if (p === '/api/auth/guest' && m === 'POST') {
-    if (limited('guest:' + ipOf(req), 12, 3600000)) return fail(res, 429, 'rate_limited', 'Too many new accounts from this network. Try again later.');
+    if (limited('guest:' + ipOf(req), 40, 3600000)) return fail(res, 429, 'rate_limited', 'Too many new accounts from this network. Try again later.');
     const b = await readBody(req);
     const name = cleanName(b.name) || 'Player';
     const avatar = AVATARS.includes(b.avatar) ? b.avatar : AVATARS[0];

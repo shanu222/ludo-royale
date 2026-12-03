@@ -39,6 +39,11 @@ E.applyRoll(s, 2); e = E.applyMove(s, 0); ok(e.some((x) => x.type === 'finish') 
 s = E.newGame({ players: P(2) }); s.players[0].tokens = [5, -1, -1, -1];
 for (let i = 0; i < 2; i++) { E.applyRoll(s, 6); E.applyMove(s, 0); }
 e = E.applyRoll(s, 6); ok(e.some((x) => x.type === 'threeSixes') && s.turn === 1, 'three sixes forfeits');
+// the player chooses which base token comes out on a 6
+s = E.newGame({ players: P(2) }); E.applyRoll(s, 6); E.applyMove(s, 2);
+ok(s.players[0].tokens[2] === 0 && s.players[0].tokens[0] === -1, 'chosen base token comes out');
+s = E.newGame({ players: P(2) }); s.players[0].tokens = [10, 10, -1, -1]; E.applyRoll(s, 3); E.applyMove(s, 1);
+ok(s.players[0].tokens[1] === 13 && s.players[0].tokens[0] === 10, 'chosen token of a stack moves');
 // quick mode
 s = E.newGame({ mode: 'quick', players: P(3) }); ok(s.players.every((p) => p.tokens.length === 2 && p.tokens[0] === 0), 'quick: 2 tokens, one out');
 // team mode partners

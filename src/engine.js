@@ -181,8 +181,11 @@ export function applyRoll(s, value) {
 export function applyMove(s, ti, rng = Math.random) {
   const events = [];
   if (s.over || s.phase !== 'move') return events;
-  const m = legalMoves(s).find((x) => x.ti === ti) ||
-    legalMoves(s).find((x) => x.from === controlled(s).tokens[ti]);
+  let m = legalMoves(s).find((x) => x.ti === ti);
+  if (!m) { // an equivalent token (same square, or another token in base): move the one that was chosen
+    const eq = legalMoves(s).find((x) => x.from === controlled(s).tokens[ti]);
+    if (eq) m = { ...eq, ti };
+  }
   if (!m) return events;
   const extra = moveToken(s, m, events, rng);
   if (s.over) return events;

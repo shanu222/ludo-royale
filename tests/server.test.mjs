@@ -127,12 +127,16 @@ const q1 = await ca.wait((m) => m.type === 'game'); await cb.wait((m) => m.type 
 ok(q1.state.players.length === 2 && q1.state.players.every((p) => p.kind === 'human') && q1.state.mode === 'quick', 'quick match pairs two players');
 ca.send({ t: 'emote', i: 1 }); ok((await cb.wait((m) => m.type === 'emote')).i === 1, 'reaction delivered');
 ca.send({ t: 'emote', i: 99 });
+ca.send({ t: 'chat', text: 'good luck! call 0300 1234567' });
+const chatMsg = await cb.wait((m) => m.type === 'chat'); ok(chatMsg.text === 'good luck! call ***' && chatMsg.name === 'Ali Khan', 'table chat delivered and filtered');
+ca.send({ t: 'chat', text: 'again' }); ok((await ca.wait((m) => m.type === 'error' && m.code === 'slow_chat')).msg.includes('too fast'), 'chat rate limit');
 // disconnect B mid-game -> auto-play keeps the game moving, reconnect syncs
 cb.ws.close(); await sleep(150);
 const seatsMsg = await ca.wait((m) => m.type === 'seats' && m.seats.some((s) => !s.online));
 ok(!!seatsMsg, 'opponent shown offline');
 const cb2 = client(B.token); await cb2.open;
 const sync = await cb2.wait((m) => m.type === 'game' && m.why === 'sync'); ok(!!sync && sync.state.players.length === 2, 'reconnect restores the game');
+ok(sync.chat.length >= 1, 'reconnect restores table chat');
 const res2 = await play([ca, cb2], 'quick');
 ok(res2.over, 'quick game finished after reconnect');
 

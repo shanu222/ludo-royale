@@ -21,3 +21,17 @@ export function cleanName(raw) {
 export function seatColors(n) {
   return n === 2 ? ['red', 'yellow'] : n === 3 ? ['red', 'green', 'yellow'] : ['red', 'green', 'yellow', 'blue'];
 }
+
+// Table chat: short messages, bad words masked, no links / phone numbers / emails (keeps players safe).
+export function cleanChat(raw) {
+  if (typeof raw !== 'string') return null;
+  let t = raw.normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  t = t.slice(0, 80);
+  t = t.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '***').replace(/\b[\w.-]+\.(?:com|net|org|pk|io|me|app|ly|gg|link|xyz|co)\b\S*/gi, '***');
+  t = t.replace(/\S+@\S+\.\S+/g, '***');
+  t = t.replace(/(?:\+?\d[\s().-]*){7,}/g, '***');
+  t = t.replace(/@\w{3,}/g, '***');
+  for (const w of BLOCK) t = t.replace(new RegExp('(?<![a-z])' + w.split('').join('[^a-z]*'), 'gi'), (m) => '*'.repeat(Math.min(m.length, 6)));
+  return t.trim() || null;
+}
