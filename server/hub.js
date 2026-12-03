@@ -3,11 +3,11 @@
 import { WebSocketServer } from 'ws';
 import crypto from 'node:crypto';
 import * as E from '../src/engine.js';
-import { EMOTES, BOT_AVATARS, seatColors, ONLINE_MODES } from '../src/online-shared.js';
+import { EMOTES, AVATARS, seatColors, ONLINE_MODES } from '../src/online-shared.js';
 import { config, originAllowed } from './config.js';
 import * as db from './db.js';
 
-const BOT_NAMES = ['Ayesha', 'Bilal', 'Zara', 'Hamza', 'Sana', 'Omar', 'Hira', 'Danish', 'Mahnoor', 'Fahad', 'Iqra', 'Usman', 'Noor', 'Ali'];
+const BOT_NAMES = ['Ayesha', 'Bilal', 'Zara', 'Hamza', 'Sana', 'Omar', 'Hira', 'Danish', 'Mahnoor', 'Fahad', 'Iqra', 'Usman', 'Noor', 'Ali', 'Areeba', 'Saad', 'Mehwish', 'Taha', 'Laiba', 'Rayan', 'Anaya', 'Zain', 'Hania', 'Arham', 'Emaan', 'Shayan', 'Maryam', 'Abdullah', 'Fatima', 'Haris', 'Ahmed', 'Rimsha', 'Talha', 'Kinza', 'Daniyal'];
 const rng = () => crypto.randomInt(0, 2 ** 31) / 2 ** 31; // fair, unpredictable dice
 
 const conns = new Map(); // userId -> Set<ws>
@@ -58,7 +58,9 @@ export function attach(server) {
 async function login(ws, u) {
   const id = String(u.id);
   ws.user = id;
-  users.set(id, { id, name: u.name, avatar: u.avatar, code: u.friend_code });
+  const prev = users.get(id);
+  users.set(id, { id, name: u.name, avatar: u.avatar, code: u.friend_code, allow: u.allow_requests !== false, blocks: prev?.blocks || new Set(), challengeT: prev?.challengeT || [] });
+  db.blockSets(id).then((set) => { const e = users.get(id); if (e) e.blocks = set; }).catch(() => {});
   const first = !conns.has(id);
   if (first) conns.set(id, new Set());
   conns.get(id).add(ws);
@@ -97,7 +99,9 @@ async function notifyFriends(id, msg) {
 async function handle(ws, m) {
   const uid = ws.user;
   switch (m.t) {
-    case 'profile': { const u = users.get(uid); if (u && typeof m.name === 'string') { u.name = m.name; u.avatar = m.avatar || u.avatar; } return; }
+    case 'profile': return undefined; // profile changes arrive through the REST API (validated there)
+    case 'players': return sendPlayers(ws, uid);
+    case 'challenge': return challenge(ws, uid, String(m.userId || ''), m.mode);
     case 'quick': return enqueue(ws, uid, m);
     case 'cancel_quick': dequeue(uid); return send(ws, { type: 'queue', state: 'idle' });
     case 'create': return createRoom(ws, uid, m);
@@ -118,7 +122,8 @@ function emptySeat() { return { userId: null, name: null, avatar: null, bot: fal
 function botSeat(room) {
   const used = new Set(room.seats.map((s) => s.name));
   const name = BOT_NAMES.filter((n) => !used.has(n))[crypto.randomInt(BOT_NAMES.length - used.size || 1)] || 'Bot';
-  return { userId: null, name, avatar: BOT_AVATARS[crypto.randomInt(BOT_AVATARS.length)], bot: true, level: 'normal', online: true, auto: false, left: false, timeouts: 0 };
+  const level = ['easy', 'normal', 'normal', 'hard'][crypto.randomInt(4)];
+  return { userId: null, name, avatar: AVATARS[crypto.randomInt(AVATARS.length)], bot: true, level, online: true, auto: false, left: false, timeouts: 0 };
 }
 function humanSeat(uid) { const u = users.get(uid); return { userId: uid, name: u.name, avatar: u.avatar, bot: false, level: null, online: isOnline(uid), auto: false, left: false, timeouts: 0 }; }
 
@@ -163,6 +168,7 @@ function joinRoom(ws, uid, code) {
   leaveRoom(uid); dequeue(uid);
   room.seats[seat] = humanSeat(uid); userRoom.set(uid, code);
   broadcastRoom(room);
+  if (room.autoStart && room.seats.every((x) => x.userId || x.bot)) setTimeout(() => { if (room.status === 'lobby' && rooms.has(room.code)) startGame(room); }, 1200);
 }
 
 function leaveRoom(uid, explicit = false) {
@@ -198,11 +204,56 @@ function hostAction(uid, fn) {
 async function invite(ws, uid, friendId) {
   const room = rooms.get(userRoom.get(uid));
   if (!room || room.status !== 'lobby') return send(ws, { type: 'error', msg: 'Create a room first, then invite friends.' });
-  if (!(await db.areFriends(uid, friendId))) return send(ws, { type: 'error', msg: 'You can only invite friends.' });
+  if (!(await db.areFriends(uid, friendId))) return challenge(ws, uid, friendId, room.mode);
   if (!isOnline(friendId)) return send(ws, { type: 'error', msg: 'Your friend is offline right now.' });
   const u = users.get(uid);
   sendTo(friendId, { type: 'invite', from: { id: uid, name: u.name, avatar: u.avatar }, code: room.code, mode: room.mode });
   send(ws, { type: 'invited', userId: friendId });
+}
+
+// ---------------- online players, open requests, blocks ----------------
+export function updateUserCache(u) { const e = users.get(String(u.id)); if (e) { e.name = u.name; e.avatar = u.avatar; e.allow = u.allow_requests !== false; } }
+export function addBlock(a, b) { users.get(a)?.blocks.add(b); users.get(b)?.blocks.add(a); }
+export function removeBlock(a, b) { users.get(a)?.blocks.delete(b); users.get(b)?.blocks.delete(a); }
+
+async function sendPlayers(ws, uid) {
+  const me = users.get(uid); if (!me) return;
+  let friends = new Set(); try { friends = new Set(await db.friendIds(uid)); } catch (e) { /* best effort */ }
+  const list = [];
+  for (const id of conns.keys()) {
+    if (id === uid) continue;
+    const u = users.get(id); if (!u || me.blocks.has(id) || u.blocks.has(uid)) continue;
+    const friend = friends.has(id);
+    if (!u.allow && !friend) continue;
+    list.push({ id, name: u.name, avatar: u.avatar, status: statusOf(id), friend });
+    if (list.length >= 80) break;
+  }
+  list.sort((a, b) => (a.status === 'playing') - (b.status === 'playing') || b.friend - a.friend || a.name.localeCompare(b.name));
+  send(ws, { type: 'players', list, online: conns.size });
+}
+
+async function challenge(ws, uid, targetId, mode) {
+  const me = users.get(uid); const target = users.get(targetId);
+  if (!target || !isOnline(targetId)) return send(ws, { type: 'error', msg: 'That player just went offline.' });
+  if (targetId === uid) return;
+  const now = Date.now(); me.challengeT = me.challengeT.filter((t) => now - t < 60000);
+  if (me.challengeT.length >= 6) return send(ws, { type: 'error', msg: 'You have sent a lot of requests. Wait a minute and try again.' });
+  if (me.blocks.has(targetId) || target.blocks.has(uid)) return send(ws, { type: 'error', msg: 'This player is not accepting requests.' });
+  const friends = await db.areFriends(uid, targetId);
+  if (!target.allow && !friends) return send(ws, { type: 'error', msg: 'This player is not accepting requests right now.' });
+  if (statusOf(targetId) === 'playing') return send(ws, { type: 'error', msg: `${target.name} is in a game right now. Try again soon.` });
+  me.challengeT.push(now);
+  let room = rooms.get(userRoom.get(uid));
+  if (!room || room.status !== 'lobby') {
+    if (room && room.status === 'playing') return send(ws, { type: 'error', msg: 'Finish or leave your current game first.' });
+    dequeue(uid);
+    room = makeRoom({ kind: 'private', mode: ONLINE_MODES.includes(mode) ? mode : 'classic', size: mode === 'team' ? 4 : 2, hostId: uid });
+    room.autoStart = true; // a 1-to-1 request starts as soon as it is accepted
+    room.seats[0] = humanSeat(uid); userRoom.set(uid, room.code);
+    broadcastRoom(room);
+  }
+  sendTo(targetId, { type: 'invite', from: { id: uid, name: me.name, avatar: me.avatar }, code: room.code, mode: room.mode, friend: friends });
+  send(ws, { type: 'invited', userId: targetId, name: target.name });
 }
 
 // ---------------- quick match ----------------
@@ -302,7 +353,9 @@ function schedule(room, delay = 0) {
   const autoPlay = seat.bot || seat.auto || !seat.online;
   if (autoPlay) {
     room.deadline = 0;
-    const wait = delay + Math.round((seat.bot ? 600 + crypto.randomInt(500) : seat.online ? 300 : 1500) * config.animScale);
+    // Computer players take a human-like, varying amount of time to act.
+    const think = s.phase === 'roll' ? 700 + crypto.randomInt(1600) : 500 + crypto.randomInt(1300);
+    const wait = delay + Math.round((seat.bot ? think : seat.online ? 300 : 1500) * config.animScale);
     room.timer = setTimeout(() => autoAct(room, seat.bot ? 'bot' : 'auto'), wait);
   } else {
     room.deadline = Date.now() + delay + config.turnSeconds * 1000;
@@ -358,7 +411,24 @@ function after(room, events, by) {
     if (!(seat.bot || seat.auto || !seat.online)) room.deadline = Date.now() + d + config.turnSeconds * 1000;
   }
   broadcastEvents(room, events, by);
+  botReactions(room, events, d);
   schedule(room, d);
+}
+
+// Computer players sometimes react, like people do.
+function botReactions(room, events, delay) {
+  const s = room.game; const say = (pi, list, chance) => {
+    const seat = room.seats[room.seatOf[pi]];
+    if (!seat || !seat.bot || crypto.randomInt(100) >= chance) return;
+    const i = list[crypto.randomInt(list.length)];
+    setTimeout(() => { if (room.status === 'playing') for (const st of room.seats) if (st.userId && !st.left) sendTo(st.userId, { type: 'emote', pi, i }); }, Math.round((delay * 0.6 + 300) * config.animScale));
+  };
+  for (const e of events) {
+    if (e.type === 'capture') { say(e.by, [1, 2, 6], 30); say(e.pi, [3, 4, 11], 25); }
+    if (e.type === 'roll' && e.value === 6) say(e.pi, [6, 2], 8);
+    if (e.type === 'finish') say(e.pi, [5, 8, 2], 50);
+  }
+  void s;
 }
 
 function emote(uid, i) {

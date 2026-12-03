@@ -140,6 +140,7 @@ ca.clear(); ca.game = null;
 ca.send({ t: 'quick', mode: 'classic', size: 4 });
 const q3 = await ca.wait((m) => m.type === 'game', 6000);
 ok(q3.state.players.filter((p) => p.kind === 'bot').length === 3, 'bots fill a quick match after the wait');
+ok(q3.state.players.filter((p) => p.kind === 'bot').every((p) => p.name && p.avatar && !/bot/i.test(p.name)), 'filled seats have normal names and avatars');
 ca.send({ t: 'leave_room' }); await sleep(100);
 ok(hub.stats().rooms >= 0, 'leaving a live game is handled');
 
@@ -148,6 +149,30 @@ cb2.clear(); cb2.game = null; ca.clear(); ca.game = null;
 cb2.send({ t: 'create', mode: 'team', size: 2 }); const tr = (await cb2.wait((m) => m.type === 'room' && m.room)).room; ok(tr.size === 4, 'team room always has 4 seats');
 cb2.send({ t: 'start' }); const tg = await cb2.wait((m) => m.type === 'game'); ok(tg.state.mode === 'team' && tg.state.players.length === 4, 'team game starts with bots');
 
+// --- online players list, open requests, blocks, opt-out ---
+const cc = client(C.token); await cc.open; await cc.wait((m) => m.type === 'hello');
+cb2.send({ t: 'leave_room' }); await sleep(100);
+ca.clear(); cc.clear();
+ca.send({ t: 'players' });
+let pl = await ca.wait((m) => m.type === 'players');
+ok(pl.list.some((x) => x.id === C.user.id) && !pl.list.some((x) => x.id === A.user.id), 'online players list (without yourself)');
+ok(pl.list.every((x) => !('code' in x) && !('token' in x)), 'players list shares no private data');
+r = await api('/api/friends/request', { method: 'POST', token: C.token, body: { userId: B.user.id } }); ok(r.status === 201, 'friend request to any online player');
+ca.send({ t: 'challenge', userId: C.user.id, mode: 'classic' });
+const ch = await cc.wait((m) => m.type === 'invite'); ok(ch.from.name === 'Ali Khan' && ch.friend === false, 'game request to a non-friend');
+cc.send({ t: 'join', code: ch.code });
+const cgA = await ca.wait((m) => m.type === 'game', 6000); ok(cgA.state.players.length === 2 && cgA.state.players.every((p) => p.kind === 'human'), 'accepted request starts a 1v1 game automatically');
+ca.send({ t: 'leave_room' }); cc.send({ t: 'leave_room' }); await sleep(150);
+r = await api('/api/blocks', { method: 'POST', token: C.token, body: { userId: A.user.id } }); ok(r.body.status === 'blocked', 'block a player');
+ca.clear(); ca.send({ t: 'players' }); pl = await ca.wait((m) => m.type === 'players'); ok(!pl.list.some((x) => x.id === C.user.id), 'blocked players are hidden');
+ca.send({ t: 'challenge', userId: C.user.id }); ok((await ca.wait((m) => m.type === 'error')).msg.includes('not accepting'), 'blocked player cannot be challenged');
+r = await api('/api/friends/request', { method: 'POST', token: A.token, body: { userId: C.user.id } }); ok(r.status === 403, 'blocked player cannot send a friend request');
+r = await api('/api/blocks', { token: C.token }); ok(r.body.blocked.length === 1 && r.body.blocked[0].name === 'Ali Khan', 'blocked list');
+r = await api('/api/blocks/' + A.user.id, { method: 'DELETE', token: C.token }); ok(r.body.status === 'unblocked', 'unblock');
+r = await api('/api/me', { method: 'PATCH', token: C.token, body: { allowRequests: false } }); ok(r.body.user.allowRequests === false, 'turn off requests from strangers');
+ca.clear(); ca.send({ t: 'players' }); pl = await ca.wait((m) => m.type === 'players'); ok(!pl.list.some((x) => x.id === C.user.id), 'players who opt out are hidden');
+ca.send({ t: 'challenge', userId: C.user.id }); ok((await ca.wait((m) => m.type === 'error')).msg.includes('not accepting'), 'opted-out player cannot be challenged');
+cc.ws.close();
 ca.ws.close(); cb2.ws.close();
 await sleep(200); hub._reset(); hub.shutdown(); server.close(); await db.pool.end();
 console.log(fails.length ? `${fails.length} FAILED of ${pass + fails.length}` : `ALL ${pass} SERVER CHECKS PASS`);

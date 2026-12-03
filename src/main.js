@@ -280,10 +280,10 @@ function updatePanels() {
     let st = '';
     if (p.rank > 0 && s.mode !== 'team') st = ord(p.rank) + ' place';
     else if (s.mode === 'team' && E.finishedAll(p)) st = 'Helping partner';
-    else if (!s.over && p.id === cur.id) st = p.kind === 'bot' ? (s.phase === 'roll' ? 'Rolling…' : 'Thinking…') : (s.phase === 'roll' ? 'Your turn' : 'Pick a token');
+    else if (!s.over && p.id === cur.id) st = G.online ? (p.id === G.viewerId ? (s.phase === 'roll' ? 'Your turn' : 'Pick a token') : (s.phase === 'roll' ? 'Rolling…' : 'Thinking…')) : p.kind === 'bot' ? (s.phase === 'roll' ? 'Rolling…' : 'Thinking…') : (s.phase === 'roll' ? 'Your turn' : 'Pick a token');
     else if (s.mode === 'team') st = p.team === s.players[G.viewerId].team ? 'Your team' : 'Rivals';
-    else st = p.kind === 'bot' ? (G.online ? 'Bot' : cap(p.level) + ' bot') : '';
-    if (G.online) { const sv = (G.seats || []).find((x) => x.pi === p.id); if (sv && !sv.bot) { if (sv.left) st = 'Left · bot plays'; else if (!sv.online) st = 'Reconnecting…'; else if (sv.auto) st = 'Away · auto-play'; } }
+    else st = G.online ? (p.id === G.viewerId ? 'You' : 'Online') : p.kind === 'bot' ? cap(p.level) + ' bot' : '';
+    if (G.online) { const sv = (G.seats || []).find((x) => x.pi === p.id); if (sv && !sv.bot) { if (sv.left) st = 'Away'; else if (!sv.online) st = 'Reconnecting…'; else if (sv.auto) st = 'Away'; } }
     const stEl = $('.st', el); if (stEl) stEl.textContent = st;
     let cd = $('.pcard', el);
     if (p.card) { if (!cd) { cd = document.createElement('span'); cd.className = 'pcard'; el.appendChild(cd); } cd.textContent = CARD_ICON[p.card]; } else cd?.remove();
@@ -729,6 +729,16 @@ async function loadFriends() {
   try { ON.friends = await NET.request('/api/friends'); ON.incoming = ON.friends.incoming.length; } catch (e) { /* offline: keep the last list */ }
   refreshOnline(); if (!G) renderHall();
 }
+async function loadBlocked() {
+  try { ON.blocked = (await NET.request('/api/blocks')).blocked; } catch (e) { ON.blocked = ON.blocked || []; }
+  refreshOnline();
+}
+async function setAllowRequests(v) {
+  try { const j = await NET.request('/api/me', { method: 'PATCH', body: { allowRequests: v } }); NET.setUser(j.user); ON.user = j.user; toast(v ? 'Anyone can send you requests' : 'Only friends can send you requests'); } catch (e) { toast(e.message); }
+  refreshOnline();
+}
+setInterval(() => { if (ON.modal && ON.tab === 'players' && ON.connected) NET.send({ t: 'players' }); }, 8000);
+
 async function syncOnlineProfile() {
   if (!NET.enabled() || !NET.hasAccount()) return;
   try {
@@ -747,12 +757,13 @@ function onNet(m) {
       if (m.online) { loadFriends(); if (ON.pendingJoin) { NET.send({ t: 'join', code: ON.pendingJoin }); ON.pendingJoin = null; } }
       if (G?.online && !m.online) $('#g-hint').textContent = 'Connection lost. Reconnecting…';
       refreshOnline(); break;
-    case 'hello': ON.user = m.user; refreshOnline(); break;
+    case 'hello': ON.user = m.user; ON.onlineCount = m.stats?.online; refreshOnline(); break;
     case 'account_reset': ON.user = null; toast('Your online account was reset. Open Play Online to create a new one.'); refreshOnline(); break;
     case 'room': ON.room = m.room; if (m.room) ON.queue = null; if (m.notice) toast(m.notice); if (m.room && ON.inviteAfterCreate) { NET.send({ t: 'invite', userId: ON.inviteAfterCreate }); ON.inviteAfterCreate = null; ON.tab = 'play'; } refreshOnline(); break;
     case 'queue': ON.queue = m.state === 'idle' ? null : m; refreshOnline(); break;
     case 'invite': handleInvite(m); break;
-    case 'invited': toast('Invite sent', 'gold'); break;
+    case 'invited': toast(m.name ? `Request sent to ${m.name}. Waiting for them to accept…` : 'Invite sent', 'gold'); break;
+    case 'players': ON.players = m.list; ON.onlineCount = m.online; refreshOnline(); break;
     case 'friend_request': toast(`${m.from.name} sent you a friend request`, 'gold'); A.sfx.card(); loadFriends(); break;
     case 'friend_update': if (m.what === 'accepted') toast(`${m.user.name} is now your friend`, 'gold'); loadFriends(); break;
     case 'presence': { const f = ON.friends.friends.find((x) => x.id === m.userId); if (f) { f.status = m.status; refreshOnline(); } break; }
@@ -770,11 +781,19 @@ function handleInvite(m) {
   ON.invites = ON.invites.filter((x) => x.code !== m.code).concat([{ ...m, at: Date.now() }]);
   A.sfx.card(); vib(40);
   if (G || modals.some((x) => x.isInvite)) { toast(`${m.from.name} invited you to ${MODE_TITLE[m.mode] || 'Ludo'}. Open Play Online to join.`, 'gold'); return; }
-  const md = modal(`<div class="result-title"><span class="crown">${esc(m.from.avatar)}</span><p class="kicker">Game invite</p><h2>${esc(m.from.name)} invited you</h2></div>
-    <p class="muted" style="text-align:center">Join their ${MODE_TITLE[m.mode] || 'Ludo'} table?</p>
-    <div class="acts"><button class="btn ghost" data-a="no">Not now</button><button class="btn gold" data-a="join">Join game</button></div>`, {
-    onAction: async (a, close) => { close(); ON.invites = ON.invites.filter((x) => x.code !== m.code); if (a === 'join') { if (await ensureOnline()) { NET.send({ t: 'join', code: m.code }); onlineModal('play'); } } if (!G) renderHall(); },
+  const stranger = m.friend === false;
+  const md = modal(`<div class="result-title"><span class="crown">${esc(m.from.avatar)}</span><p class="kicker">${stranger ? 'Game request' : 'Game invite'}</p><h2>${esc(m.from.name)} ${stranger ? 'wants to play' : 'invited you'}</h2></div>
+    <p class="muted" style="text-align:center">${stranger ? `Play ${MODE_TITLE[m.mode] || 'Ludo'} with ${esc(m.from.name)}?` : `Join their ${MODE_TITLE[m.mode] || 'Ludo'} table?`}</p>
+    <div class="acts"><button class="btn ghost" data-a="no">Not now</button><button class="btn gold" data-a="join">${stranger ? 'Accept' : 'Join game'}</button></div>
+    ${stranger ? '<div class="acts" style="margin-top:6px"><button class="btn ghost small" data-a="block">Block this player</button></div>' : ''}`, {
+    onAction: async (a, close) => {
+      close(); ON.invites = ON.invites.filter((x) => x.code !== m.code);
+      if (a === 'join') { if (await ensureOnline()) { NET.send({ t: 'join', code: m.code }); onlineModal('play'); } }
+      if (a === 'block') { try { await NET.request('/api/blocks', { method: 'POST', body: { userId: m.from.id } }); toast('Player blocked'); } catch (e) { toast(e.message); } }
+      if (!G) renderHall();
+    },
   });
+  setTimeout(() => { if (!md.closed) md.close(); }, 60000); // requests expire after a minute
   md.isInvite = true;
 }
 
@@ -787,6 +806,7 @@ async function onlineModal(tab = 'play') {
   if (ON.modal) { refreshOnline(); return; }
   const m = modal('<div id="on-root" class="online"><p class="muted">Connecting to the game server…</p></div>', { onAction: onlineAction, onClose: () => { ON.modal = null; } });
   m.back.querySelector('.modal').classList.add('wide');
+  m.back.addEventListener('click', (e) => { const t = e.target.closest('.sw[data-t="allowreq"]'); if (t) { A.sfx.click(); setAllowRequests(!t.classList.contains('on')); } });
   ON.modal = m;
   if (!(await ensureOnline())) { m.close(); return; }
   refreshOnline(); loadFriends();
@@ -802,7 +822,7 @@ function refreshOnline() {
 }
 
 function seatTag(st) {
-  if (st.bot) return '<em class="tag">Bot</em>';
+  if (st.bot) return '';
   if (!st.userId) return '<em class="tag dim">Open seat</em>';
   const t = [];
   if (ON.room && st.userId === ON.room.hostId) t.push('<em class="tag gold">Host</em>');
@@ -816,10 +836,13 @@ function renderOnline() {
   const conn = ON.connected ? '<span class="live on">● Online</span>' : '<span class="live">● Connecting…</span>';
   const fr = ON.friends; const reqN = fr.incoming.length;
   let h = `<div class="on-head"><span class="av">${esc(u.avatar)}</span><div><b>${esc(u.name)}</b><small>Friend code <b class="mono">${fmtCode(u.code)}</b> · ${conn}</small></div></div>
-    <div class="seg tabs">${[['play', 'Play'], ['friends', 'Friends' + (reqN ? ` <i class="badge">${reqN}</i>` : '')], ['profile', 'Profile']].map(([k, l]) => `<button data-a="tab:${k}" class="${ON.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    <div class="seg tabs">${[['play', 'Play'], ['players', 'Players'], ['friends', 'Friends' + (reqN ? ` <i class="badge">${reqN}</i>` : '')], ['profile', 'Profile']].map(([k, l]) => `<button data-a="tab:${k}" class="${ON.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (ON.tab === 'play') h += renderPlayTab();
+  else if (ON.tab === 'players') h += renderPlayersTab();
   else if (ON.tab === 'friends') h += renderFriendsTab(u);
-  else h += `<div class="on-card"><h3>Your online record</h3><div class="stats"><div><b>${u.games ?? 0}</b><small>Online games</small></div><div><b>${u.wins ?? 0}</b><small>Online wins</small></div><div><b>${u.games ? Math.round(((u.wins || 0) / u.games) * 100) : 0}%</b><small>Win rate</small></div></div>
+  else h += `<div class="on-card"><h3>Privacy</h3>${tog('allowreq', 'Requests from anyone', 'Let players who are not your friends send you game and friend requests.', u.allowRequests !== false)}
+    ${(ON.blocked || []).length ? `<h3 style="margin-top:12px">Blocked players</h3>${ON.blocked.map((x) => `<div class="frow"><span class="em">${esc(x.avatar)}</span><div class="fi"><b>${esc(x.name)}</b></div><button class="btn ghost small" data-a="unblock:${x.id}">Unblock</button></div>`).join('')}` : ''}</div>
+    <div class="on-card"><h3>Your online record</h3><div class="stats"><div><b>${u.games ?? 0}</b><small>Online games</small></div><div><b>${u.wins ?? 0}</b><small>Online wins</small></div><div><b>${u.games ? Math.round(((u.wins || 0) / u.games) * 100) : 0}%</b><small>Win rate</small></div></div>
     <p class="muted" style="margin-top:12px">Your name and avatar are shared with players at your table. Reactions use a fixed list, so there's no free chat with strangers.</p>
     <div class="acts"><button class="btn ghost" data-a="editprofile">Edit name & avatar</button></div></div>`;
   return h;
@@ -835,15 +858,15 @@ function renderPlayTab() {
       <div class="codebig"><span>${r.code.split('').join('</span><span>')}</span></div>
       <div class="acts tight"><button class="btn ghost small" data-a="copyroom">Copy code</button><button class="btn ghost small" data-a="shareroom">Share invite</button><button class="btn ghost small" data-a="tab:friends">Invite friends</button></div>
       <div class="seats">${rows}</div>
-      ${host ? `<div class="acts">${empty ? '<button class="btn ghost" data-a="addbot">Add a bot</button>' : ''}<button class="btn gold" data-a="start">Start game</button></div><p class="muted small-note">Open seats are filled with bots when you start.</p>` : '<p class="muted small-note">Waiting for the host to start the game…</p>'}
+      ${host ? `<div class="acts">${empty ? '<button class="btn ghost" data-a="addbot">Fill a seat</button>' : ''}<button class="btn gold" data-a="start">Start game</button></div><p class="muted small-note">Open seats are filled automatically when you start.</p>` : '<p class="muted small-note">Waiting for the host to start the game…</p>'}
       <div class="acts"><button class="btn ghost small" data-a="leave">Leave room</button></div></div>`;
   }
   if (ON.queue) {
     const q = ON.queue;
-    return `<div class="on-card center"><div class="spinner"></div><h3>Finding players…</h3><p class="muted">${MODE_TITLE[q.mode]} · ${q.size} players<br>${q.waiting} searching now${q.fillIn ? ` · bots join in ${q.fillIn}s` : ' · starting…'}</p>
+    return `<div class="on-card center"><div class="spinner"></div><h3>Finding players…</h3><p class="muted">${MODE_TITLE[q.mode]} · ${q.size} players<br>${ON.onlineCount ? `${ON.onlineCount} players online · ` : ''}${q.fillIn ? `starting in ${q.fillIn}s` : 'starting…'}</p>
       <div class="acts"><button class="btn ghost" data-a="cancelq">Cancel</button></div></div>`;
   }
-  return `<div class="on-card"><h3>Quick match</h3><p class="muted">Play with people from around the world. If nobody joins, bots fill the seats after a few seconds.</p>
+  return `<div class="on-card"><h3>Quick match</h3><p class="muted">Play with people from around the world. If no one is free, computer players fill empty seats so you never wait long.</p>
       ${seg('qmode', [['classic', 'Classic'], ['quick', 'Quick']], f.qmode).replace(/data-v="/g, 'data-a="qmode:')}
       <div style="height:8px"></div>${seg('qsize', [[2, '2 players'], [4, '4 players']], f.qsize).replace(/data-v="/g, 'data-a="qsize:')}
       <div class="acts"><button class="btn gold big wide" data-a="quick">Find a match</button></div></div>
@@ -852,6 +875,19 @@ function renderPlayTab() {
       ${f.rmode === 'team' ? '' : `<div style="height:8px"></div>${seg('rsize', [[2, '2'], [3, '3'], [4, '4 seats']], f.rsize).replace(/data-v="/g, 'data-a="rsize:')}`}
       <div class="acts"><button class="btn gold wide" data-a="create">Create room</button></div>
       <div class="joinrow"><input class="inp mono" id="on-code" maxlength="6" placeholder="Room code" autocomplete="off" autocapitalize="characters"><button class="btn ghost" data-a="join">Join</button></div></div>`;
+}
+
+function renderPlayersTab() {
+  const list = ON.players || [];
+  const fr = ON.friends; const pending = new Set(fr.outgoing.map((x) => x.id).concat(fr.incoming.map((x) => x.id)));
+  const st = (x) => (x.status === 'playing' ? 'In a game' : x.friend ? 'Friend · online' : 'Online');
+  let h = `<div class="on-card"><h3>Players online${ON.onlineCount ? ` <small class="muted">${ON.onlineCount}</small>` : ''}</h3><p class="muted">Send anyone a game request or a friend request. They can accept or ignore it.</p>`;
+  if (!list.length) h += '<p class="muted">No one else is online right now. Try Quick match, or share your friend code.</p>';
+  h += list.map((x) => `<div class="frow"><span class="em">${esc(x.avatar)}</span><div class="fi"><b>${esc(x.name)}</b><small class="st-${x.status}">${st(x)}</small></div>
+    ${x.status !== 'playing' ? `<button class="btn gold small" data-a="challenge:${x.id}">Play</button>` : ''}
+    ${!x.friend ? (pending.has(x.id) ? '<small class="muted">Requested</small>' : `<button class="btn ghost small" data-a="connect:${x.id}">Add</button>`) : ''}
+    <button class="mini" data-a="block:${x.id}:${esc(x.name)}" aria-label="Block ${esc(x.name)}" title="Block">⛔</button></div>`).join('');
+  return h + '</div>';
 }
 
 function renderFriendsTab(u) {
@@ -878,7 +914,7 @@ async function onlineAction(a) {
   const f = ON.form;
   switch (op) {
     case '__x': return;
-    case 'tab': ON.tab = arg; refreshOnline(); if (arg === 'friends') loadFriends(); return;
+    case 'tab': ON.tab = arg; refreshOnline(); if (arg === 'friends') loadFriends(); if (arg === 'players') NET.send({ t: 'players' }); if (arg === 'profile') loadBlocked(); return;
     case 'qmode': f.qmode = arg; break;
     case 'qsize': f.qsize = +arg; break;
     case 'rmode': f.rmode = arg; break;
@@ -916,6 +952,14 @@ async function onlineAction(a) {
       if (!(ON.room && ON.room.status === 'lobby')) { NET.send({ t: 'create', mode: f.rmode, size: f.rmode === 'team' ? 4 : f.rsize }); ON.inviteAfterCreate = arg; toast('Creating a room for you…'); return; }
       NET.send({ t: 'invite', userId: arg }); return;
     case 'editprofile': profileModal(false); return;
+    case 'challenge': if (!NET.send({ t: 'challenge', userId: arg, mode: 'classic' })) toast('Connecting… try again in a moment'); else { ON.tab = 'play'; } break;
+    case 'connect':
+      try { const j = await NET.request('/api/friends/request', { method: 'POST', body: { userId: arg } }); toast(j.status === 'accepted' ? `You and ${j.user.name} are now friends` : `Friend request sent to ${j.user.name}`, 'gold'); loadFriends(); } catch (e) { toast(e.message); }
+      return;
+    case 'block':
+      confirmModal('Block ' + esc(extra || 'this player') + '?', 'They won\u2019t be able to send you requests or see you in the players list. You can unblock them in Profile.', 'Block', async () => { try { await NET.request('/api/blocks', { method: 'POST', body: { userId: arg } }); toast('Player blocked'); loadBlocked(); loadFriends(); NET.send({ t: 'players' }); } catch (e) { toast(e.message); } });
+      return;
+    case 'unblock': try { await NET.request('/api/blocks/' + arg, { method: 'DELETE' }); toast('Player unblocked'); loadBlocked(); } catch (e) { toast(e.message); } return;
     default: return;
   }
   refreshOnline();

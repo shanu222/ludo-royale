@@ -43,7 +43,7 @@ export function randomCode(n) { let s = ''; for (let i = 0; i < n; i++) s += COD
 
 export function publicUser(r) {
   if (!r) return null;
-  return { id: String(r.id), name: r.name, avatar: r.avatar, code: r.friend_code, games: r.games, wins: r.wins };
+  return { id: String(r.id), name: r.name, avatar: r.avatar, code: r.friend_code, games: r.games, wins: r.wins, allowRequests: r.allow_requests !== false };
 }
 
 export async function createGuest(name, avatar) {
@@ -64,9 +64,29 @@ export async function userByToken(token) {
 }
 export async function userById(id) { const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [id]); return rows[0] || null; }
 export async function userByCode(code) { const { rows } = await pool.query('SELECT * FROM users WHERE friend_code = $1', [code]); return rows[0] || null; }
-export async function updateUser(id, { name, avatar }) {
-  const { rows } = await pool.query('UPDATE users SET name = COALESCE($2, name), avatar = COALESCE($3, avatar) WHERE id = $1 RETURNING *', [id, name ?? null, avatar ?? null]);
+export async function updateUser(id, { name, avatar, allowRequests }) {
+  const { rows } = await pool.query('UPDATE users SET name = COALESCE($2, name), avatar = COALESCE($3, avatar), allow_requests = COALESCE($4, allow_requests) WHERE id = $1 RETURNING *', [id, name ?? null, avatar ?? null, allowRequests ?? null]);
   return rows[0];
+}
+
+// ---------- blocks ----------
+export async function block(blocker, blocked) {
+  await pool.query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [blocker, blocked]);
+  await removeFriend(blocker, blocked);
+}
+export async function unblock(blocker, blocked) { await pool.query('DELETE FROM blocks WHERE blocker_id=$1 AND blocked_id=$2', [blocker, blocked]); }
+export async function blockedEither(a, b) {
+  const { rows } = await pool.query('SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1) LIMIT 1', [a, b]);
+  return rows.length > 0;
+}
+export async function blockSets(userId) {
+  const { rows } = await pool.query('SELECT blocker_id, blocked_id FROM blocks WHERE blocker_id=$1 OR blocked_id=$1', [userId]);
+  const out = new Set(); for (const r of rows) out.add(String(String(r.blocker_id) === String(userId) ? r.blocked_id : r.blocker_id));
+  return out;
+}
+export async function blockedList(userId) {
+  const { rows } = await pool.query('SELECT u.* FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id=$1 ORDER BY b.created_at DESC', [userId]);
+  return rows;
 }
 
 // ---------- friendships ----------

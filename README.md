@@ -40,8 +40,10 @@ Built by Resilience Technologies Labs.
 - **Accounts:** a guest account is created with one tap, with no email needed. Each player gets a friend code such as `LR-K7P2QX`.
 - **Friends:** send friend requests by code, accept or decline them, and see who is online or in a game.
 - **Invites:** invite a friend straight to your table; they get a popup with a Join button.
+- **Players online:** see everyone online and send any of them a game request (a 1v1 starts as soon as they accept) or a friend request.
+- **Safety:** players can block anyone, and a switch in Profile limits requests to friends only. Requests from strangers expire after a minute.
 - **Private rooms:** 6-letter room codes for Classic, Quick, Power or Team 2v2, with a share link and host controls (add a bot, remove a seat, start).
-- **Quick match:** 2 or 4 players. Clearly labelled bots fill empty seats after 20 seconds.
+- **Quick match:** 2 or 4 players. If no one else is free, computer players fill empty seats after 20 seconds. They play like people: varied thinking time, a mix of skill levels and the occasional reaction. The Quick match card says that computer players may fill seats.
 - **Fair play:** the server rolls every die and checks every move, so players can't cheat by changing the page.
 - **Turns and connections:**
   - Each turn has a 20-second timer, after which auto-play takes over.
@@ -83,8 +85,8 @@ npm install
 npm run build      # -> dist/ (deploy this) and standalone/ludo-royale.html
 npm test           # rules engine (2,400 simulated full games) + dice physics
 npm run serve      # http://localhost:4400
-npm run test:server # 46 backend checks: accounts, friends, rooms, full online games, reconnect (needs Postgres)
-python3 tests/online.e2e.py  # 27 checks with two real browsers playing online
+npm run test:server # 61 backend checks: accounts, friends, rooms, full online games, reconnect (needs Postgres)
+python3 tests/online.e2e.py  # 35 checks with three real browsers playing online
 npm start          # run the game server locally (needs DATABASE_URL)
 npm run test:e2e   # 77 browser checks (needs Python Playwright + Chrome)
 python3 tests/responsive.py   # 110 layout checks on 11 screens, from a 320 px phone to a 2560 px monitor

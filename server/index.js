@@ -83,7 +83,9 @@ async function route(req, res, url) {
     if (b.name !== undefined) { name = cleanName(b.name); if (!name) return fail(res, 400, 'bad_name', 'Names need 2 to 16 letters or numbers, and must be friendly.'); }
     const avatar = b.avatar !== undefined ? (AVATARS.includes(b.avatar) ? b.avatar : null) : undefined;
     if (b.avatar !== undefined && !avatar) return fail(res, 400, 'bad_avatar', 'Unknown avatar.');
-    const u = await db.updateUser(me.id, { name, avatar });
+    const allowRequests = typeof b.allowRequests === 'boolean' ? b.allowRequests : undefined;
+    const u = await db.updateUser(me.id, { name, avatar, allowRequests });
+    hub.updateUserCache(u);
     return json(res, 200, { user: db.publicUser(u) });
   }
 
@@ -102,11 +104,14 @@ async function route(req, res, url) {
   if (p === '/api/friends/request' && m === 'POST') {
     if (limited('freq:' + meId, 30, 3600000)) return fail(res, 429, 'rate_limited', 'You have sent a lot of requests. Try again later.');
     const b = await readBody(req);
-    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const target = code.length >= 6 ? await db.userByCode(code.startsWith('LR') ? code : 'LR' + code) : null;
-    if (!target) return fail(res, 404, 'no_player', 'No player has that friend code.');
+    let target = null;
+    if (b.userId) target = await db.userById(String(b.userId).replace(/\D/g, '') || '0');
+    else { const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); target = code.length >= 6 ? await db.userByCode(code.startsWith('LR') ? code : 'LR' + code) : null; }
+    if (!target) return fail(res, 404, 'no_player', b.userId ? 'That player is no longer available.' : 'No player has that friend code.');
     if (String(target.id) === meId) return fail(res, 400, 'self', 'That is your own friend code.');
+    if (await db.blockedEither(me.id, target.id)) return fail(res, 403, 'unavailable', 'This player is not accepting requests.');
     const existing = await db.friendshipBetween(me.id, target.id);
+    if (!existing && b.userId && target.allow_requests === false) return fail(res, 403, 'unavailable', 'This player is not accepting requests right now.');
     if (existing) {
       if (existing.status === 'accepted') return fail(res, 409, 'already_friends', `You are already friends with ${target.name}.`);
       if (String(existing.requester_id) === meId) return fail(res, 409, 'already_sent', `Request already sent to ${target.name}.`);
@@ -134,6 +139,18 @@ async function route(req, res, url) {
     if (!f) return fail(res, 404, 'no_request', 'That request is no longer available.');
     return json(res, 200, { status: 'declined' });
   }
+
+  if (p === '/api/blocks' && m === 'GET') return json(res, 200, { blocked: (await db.blockedList(me.id)).map(db.publicUser) });
+  if (p === '/api/blocks' && m === 'POST') {
+    const b = await readBody(req); const other = String(b.userId || '').replace(/\D/g, '');
+    if (!other || other === meId) return fail(res, 400, 'bad_request', 'Choose a player to block.');
+    if (!(await db.userById(other))) return fail(res, 404, 'no_player', 'That player is no longer available.');
+    await db.block(me.id, other); hub.addBlock(meId, other);
+    hub.sendTo(other, { type: 'friend_update', what: 'removed', userId: meId });
+    return json(res, 200, { status: 'blocked' });
+  }
+  const unb = p.match(/^\/api\/blocks\/(\d+)$/);
+  if (unb && m === 'DELETE') { await db.unblock(me.id, unb[1]); hub.removeBlock(meId, unb[1]); return json(res, 200, { status: 'unblocked' }); }
 
   const del = p.match(/^\/api\/friends\/(\d+)$/);
   if (del && m === 'DELETE') {
