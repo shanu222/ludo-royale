@@ -7,5 +7,22 @@
     "androidScheme": "https",
     "hostname": "ludo-royale-zeta.vercel.app"
   },
-  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false }
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 0,
+      "backgroundColor": "#140b07",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
+    }
+  }
 }

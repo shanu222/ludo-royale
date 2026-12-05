@@ -4,6 +4,7 @@ import { Stage, TABLES, SKINS } from './scene.js';
 import * as A from './audio.js';
 import * as ST from './store.js';
 import * as NET from './net.js';
+import * as NATIVE from './native.js';
 import { EMOTES, cleanName, cleanChat } from './online-shared.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -24,7 +25,11 @@ const LEVEL_X = { easy: 0.7, normal: 1, hard: 1.5 };
 
 let stage = null; let G = null; let forced = null;
 const speed = () => (save.settings.speed === 'fast' ? 1.8 : 1);
-const vib = (ms) => { if (save.settings.vibrate && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } };
+const vib = (ms) => {
+  if (!save.settings.vibrate) return;
+  if (NATIVE.haptic(ms >= 60 ? 'heavy' : ms >= 25 ? 'medium' : 'light')) return;
+  if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* ignore */ }
+};
 const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
 
 // ================= boot =================
@@ -37,6 +42,8 @@ function initialQuality() {
 }
 
 async function boot() {
+  await NATIVE.init({ onBack: nativeBack, onPause: () => { A.suspend(true); persistGame(); ST.save(true); }, onResume: () => { A.suspend(false); if (G && !G.online && !G.s.over && !modals.length) openPause(); } });
+  if (NATIVE.isNative) document.addEventListener('pointerdown', () => A.initAudio(), { once: true, capture: true });
   setFill(12);
   await frame();
   if (!webglOK()) { setFill(100, 'This device cannot show 3D graphics. Please update your browser or try another device.'); return; }
@@ -48,7 +55,7 @@ async function boot() {
   stage.autoQuality = save.settings.quality === 'auto';
   stage.speed = speed();
   setFill(60, 'Lighting the chandeliers…');
-  wireStage(); buildLabels(); wireHall(); wireGame(); wireChat();
+  wireStage(); buildLabels(); wireHall(); wireGame(); wireChat(); wireTabs();
   await frame(); await frame();
   setFill(100, 'Ready');
   const go = $('#sp-go'); go.hidden = false; $('#sp-note').textContent = 'Best with sound on';
@@ -61,7 +68,12 @@ async function boot() {
     if (NET.enabled() && roomParam) { ON.pendingJoin = roomParam.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); onlineModal('play'); }
     else if (NET.enabled() && NET.hasAccount()) startOnline();
   };
-  if (/[?&]autostart/.test(location.search)) go.click();
+  if (NATIVE.isNative) {
+    // The native splash screen covers loading; the app opens straight into the hall.
+    $('#splash').style.transition = 'none'; go.click(); NATIVE.ready();
+    setTimeout(() => NATIVE.ads.init(), 1500);
+    setInterval(syncAppChrome, 400);
+  } else if (/[?&]autostart/.test(location.search)) go.click();
 }
 
 function wireStage() {
@@ -691,7 +703,7 @@ function showResults(g) {
   const lx = lvls.length ? Math.max(...lvls) : 1;
   if (s.mode === 'team') { won = s.winnerTeam === me.team; title = won ? 'Your team wins!' : 'Your team lost'; }
   else { won = me.rank === 1; title = g.cfg.pass ? `${s.players[s.ranking[0]].name} wins!` : won ? 'Victory!' : `You finished ${ord(me.rank)}`; }
-  save.stats.games++;
+  save.stats.games++; sessionGames++;
   const done = [...ST.progress('play2')];
   if (human) {
     const base = s.mode === 'team' ? (won ? 150 : 30) : [0, 150, 60, 30, 15][me.rank] || 15;
@@ -713,9 +725,20 @@ function showResults(g) {
   const dtxt = done.length ? `<p class="muted" style="text-align:center;margin-top:10px">Challenge complete: ${done.map((c) => ST.CHALLENGES[c.id].text).join(', ')}. Claim it in Challenges.</p>` : '';
   modal(`<div class="result-title"><span class="crown">${won || g.cfg.pass ? '👑' : '🎲'}</span><h2>${esc(title)}</h2></div><div class="podium">${rows}</div>
     ${human ? `<div class="earn"><span class="coin"></span>+<span id="earn">0</span></div>` : ''}${dtxt}
+    ${human && coins && NATIVE.ads.rewardReady ? `<button class="btn reward wide" data-a="double"><span class="play-ic">▶</span>Watch a video to double: +${coins}</button>` : ''}
     <div class="acts"><button class="btn ghost" data-a="hall">Back to hall</button><button class="btn gold" data-a="again">${g.online ? 'Play online again' : 'Play again'}</button></div>`, {
     noClose: true,
-    onAction: (a, close) => { close(); const cfg = g.cfg; leaveTable(false); if (a === 'again') { if (g.online) onlineModal('play'); else startTable(cfg); } },
+    onAction: async (a, close, b) => {
+      if (a === 'double') {
+        b.disabled = true;
+        if (await NATIVE.ads.rewarded()) { save.coins += coins; ST.save(true); renderHall(); $('#earn') && ($('#earn').textContent = coins * 2); A.sfx.coins(); toast(`+${coins} bonus coins`, 'gold'); b.remove(); } else { b.disabled = false; }
+        return;
+      }
+      close(); const cfg = g.cfg; leaveTable(false);
+      await NATIVE.ads.between(sessionGames);
+      if (won && human && save.stats.wins >= 3 && !localStorage.getItem('lr.reviewAsked')) { localStorage.setItem('lr.reviewAsked', '1'); NATIVE.askReview(); }
+      if (a === 'again') { if (g.online) onlineModal('play'); else startTable(cfg); }
+    },
   });
   if (human && coins) countUp($('#earn'), coins);
 }
@@ -815,6 +838,7 @@ async function onlineModal(tab = 'play') {
     modal(`<p class="kicker">Online</p><h2>Online play</h2><p class="muted">Online play needs the Ludo Royale game server, which isn't connected in this preview. It works in the published website and Android app.</p><div class="acts"><button class="btn gold" data-a="ok">OK</button></div>`, { onAction: (a, c) => c() });
     return;
   }
+  if (!NATIVE.online()) { toast('You are offline. Connect to the internet to play online.'); return; }
   ON.tab = tab;
   if (ON.modal) { refreshOnline(); return; }
   const m = modal('<div id="on-root" class="online"><p class="muted">Connecting to the game server…</p></div>', { onAction: onlineAction, onClose: () => { ON.modal = null; } });
@@ -921,6 +945,7 @@ function renderFriendsTab(u) {
 
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch (e) { toast(t); } }
 async function shareText(title, text) {
+  if (await NATIVE.share(title, text)) return;
   if (navigator.share) { try { await navigator.share({ title, text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   copyText(text);
 }
@@ -1167,19 +1192,115 @@ function onlineWatch() {
 
 // ================= modals =================
 const modals = [];
+// ================= app shell (Android) =================
+// Bottom tab bar, full-screen tab pages and the banner slot. Only used in the Android app.
+let sessionGames = 0;
+let nextPage = null;
+const PAGES = { online: 'Play online', tasks: 'Challenges', shop: 'Royal shop', me: 'Profile' };
+function openPage(name) {
+  // switching tabs replaces the current page instead of stacking pages
+  for (const m of modals.slice().reverse()) if (m.opts.page) m.close();
+  if (name === 'play') return;
+  nextPage = name;
+  try {
+    if (name === 'online') onlineModal('play');
+    else if (name === 'tasks') dailyModal();
+    else if (name === 'shop') shopModal();
+    else if (name === 'me') meModal();
+  } finally { nextPage = null; }
+}
+function wireTabs() {
+  const bar = $('#tabbar'); if (!bar) return;
+  bar.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; A.sfx.click(); NATIVE.haptic('select'); openPage(b.dataset.tab); syncAppChrome(); };
+}
+function syncAppChrome() {
+  if (!NATIVE.isNative || !stage) return;
+  const top = modals[modals.length - 1];
+  const inHall = !G && !$('#hall-ui').hidden && $('#sheet').hidden;
+  const onPage = top && top.opts.page;
+  const showTabs = inHall && (!top || onPage);
+  $('#tabbar').hidden = !showTabs;
+  document.documentElement.classList.toggle('tabs-on', showTabs);
+  const active = onPage ? top.opts.page : 'play';
+  $$('#tabbar [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === active));
+  $('#tab-me-av').textContent = save.profile.avatar;
+  $('#tab-tasks-dot').hidden = $('#daily-dot').hidden;
+  $('#tab-online-dot').hidden = $('#online-dot').hidden;
+  $$('.mini-coins b').forEach((el) => { el.textContent = save.coins.toLocaleString(); });
+  // banner: hall screen only, nothing on top of it
+  const tabH = $('#tabbar').getBoundingClientRect().height - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0);
+  NATIVE.ads.banner(inHall && !top && !stage?.focused, Math.max(0, tabH));
+}
+
+function adCoinsLeft() {
+  const today = new Date().toDateString(); let d;
+  try { d = JSON.parse(localStorage.getItem('lr.adcoins') || '{}'); } catch (e) { d = {}; }
+  return d.day === today ? Math.max(0, 5 - (d.n || 0)) : 5;
+}
+function freeCoinsCard() {
+  const left = adCoinsLeft();
+  const ready = NATIVE.ads.rewardReady && left > 0;
+  return `<div class="free-coins"><span class="fc-ic">🎬</span><div><b>Free coins</b><small>${left > 0 ? `Watch a short video for +50 coins · ${left} left today` : 'Come back tomorrow for more free coins'}</small></div>
+    <button class="btn gold small" data-a="freecoins" ${ready ? '' : 'disabled'}>${left > 0 ? (ready ? '+50' : 'Loading') : 'Done'}</button></div>`;
+}
+async function watchForCoins() {
+  if (adCoinsLeft() <= 0) return;
+  if (!(await NATIVE.ads.rewarded())) { toast('Watch the whole video to get the coins.'); return; }
+  const today = new Date().toDateString(); let d;
+  try { d = JSON.parse(localStorage.getItem('lr.adcoins') || '{}'); } catch (e) { d = {}; }
+  d = d.day === today ? { day: today, n: (d.n || 0) + 1 } : { day: today, n: 1 };
+  localStorage.setItem('lr.adcoins', JSON.stringify(d));
+  save.coins += 50; ST.save(true); renderHall(); A.sfx.coins(); NATIVE.haptic('success'); toast('+50 coins', 'gold');
+}
+
+function meModal() {
+  const s = save.stats; const p = save.profile;
+  const row = (a, ic, t, sub) => `<button class="list-row" data-a="${a}"><span class="lr-ic">${ic}</span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><svg class="chev"><use href="#i-back"/></svg></button>`;
+  modal(`<div class="me-head"><div class="me-av">${p.avatar}</div><div><h2>${esc(p.name || 'Player')}</h2><p class="muted">${s.games ? `${s.wins} wins · ${s.games} games · best streak ${s.bestStreak}` : 'New player'}</p></div></div>
+    <div class="stats"><div><b>${s.games}</b><small>Games</small></div><div><b>${s.games ? Math.round((s.wins / s.games) * 100) : 0}%</b><small>Win rate</small></div><div><b>${s.captures}</b><small>Captures</small></div></div>
+    <div class="list">
+      ${row('profile', '✏️', 'Edit name & avatar')}
+      ${row('settings', '⚙️', 'Settings', 'Sound, vibration, speed, graphics')}
+      ${row('rules', '📖', 'How to play')}
+      ${row('tables', '🎲', 'All tables')}
+    </div>
+    <div class="list">
+      ${row('rate', '⭐', 'Rate Ludo Royale', 'Tell us what you think on Google Play')}
+      ${NATIVE.ads.privacyOptions ? row('adprivacy', '🛡️', 'Privacy choices', 'Change your ad consent') : ''}
+      ${row('privacy', '🔒', 'Privacy policy')}
+      ${row('terms', '📄', 'Terms of use')}
+      ${NET.hasAccount() ? row('delacct', '🗑️', 'Delete online account', 'Remove your online profile from our server') : ''}
+    </div>
+    <p class="muted app-ver">Ludo Royale · Resilience Technologies Labs</p>`, {
+    onAction: (a) => {
+      if (a === 'profile') profileModal(false);
+      if (a === 'settings') settingsModal();
+      if (a === 'rules') rulesModal();
+      if (a === 'tables') tablesModal();
+      if (a === 'rate') NATIVE.openUrl('https://play.google.com/store/apps/details?id=com.resiliencetechlabs.ludoroyale');
+      if (a === 'adprivacy') NATIVE.ads.showPrivacyOptions();
+      if (a === 'privacy') NATIVE.openUrl(SITE + '/privacy.html');
+      if (a === 'terms') NATIVE.openUrl(SITE + '/terms.html');
+      if (a === 'delacct') deleteAccountFlow();
+    },
+  });
+}
+
 function modal(html, opts = {}) {
-  const back = document.createElement('div'); back.className = 'mback';
-  back.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${opts.noClose ? '' : '<button class="ibtn x" data-a="__x" aria-label="Close"><svg><use href="#i-close"/></svg></button>'}${html}</div>`;
+  if (nextPage && NATIVE.isNative) { opts.page = nextPage; nextPage = null; }
+  const back = document.createElement('div'); back.className = 'mback' + (opts.page ? ' page' : '');
+  const bar = opts.page ? `<header class="page-bar"><button class="ibtn" data-a="__x" aria-label="Back"><svg><use href="#i-back"/></svg></button><b>${PAGES[opts.page]}</b><span class="coins mini-coins"><span class="coin"></span><b>${save.coins.toLocaleString()}</b></span></header>` : '';
+  back.innerHTML = `${bar}<div class="modal" role="dialog" aria-modal="true">${opts.noClose ? '' : '<button class="ibtn x" data-a="__x" aria-label="Close"><svg><use href="#i-close"/></svg></button>'}${html}</div>`;
   $('#modal-root').appendChild(back);
   const m = { back, opts, closed: false };
-  const close = () => { if (m.closed) return; m.closed = true; back.remove(); const i = modals.indexOf(m); if (i >= 0) modals.splice(i, 1); opts.onClose?.(); syncGuard(); };
+  const close = () => { if (m.closed) return; m.closed = true; back.remove(); const i = modals.indexOf(m); if (i >= 0) modals.splice(i, 1); opts.onClose?.(); syncGuard(); syncAppChrome(); };
   m.close = close;
   back.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]');
     if (b) { if (b.dataset.a === '__x') { A.sfx.click(); close(); return; } A.sfx.click(); opts.onAction?.(b.dataset.a, close, b); return; }
     if (e.target === back && !opts.noClose) close();
   });
-  modals.push(m); syncGuard();
+  modals.push(m); syncGuard(); syncAppChrome();
   return m;
 }
 function confirmModal(title, text, yes, fn) {
@@ -1309,6 +1430,7 @@ function shopModal() {
     const items = SKINS[tab];
     return `<p class="kicker">Royal shop</p><h2>Make it yours</h2><p class="muted">Coins come from playing. Nothing here costs real money.</p>
     <div class="coins" style="display:inline-flex"><span class="coin"></span><b>${save.coins.toLocaleString()}</b></div>
+    ${NATIVE.ads.enabled ? freeCoinsCard() : ''}
     <div class="seg tabs">${[['dice', 'Dice'], ['tokens', 'Tokens'], ['felt', 'Table']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="grid-items">${Object.entries(items).map(([id, it]) => {
       const own = save.owned[tab].includes(id); const eq = save.equip[tab] === id;
@@ -1317,8 +1439,9 @@ function shopModal() {
     }).join('')}</div><p class="muted" style="margin-top:12px">New skins show at your next table.</p>`;
   };
   const m = modal(render(), {
-    onAction: (a) => {
+    onAction: async (a, close, b) => {
       const [op, id] = a.split(':');
+      if (op === 'freecoins') { b.disabled = true; await watchForCoins(); refresh(); return; }
       if (op === 'buy') { const it = SKINS[tab][id]; if (save.coins < it.price) return; save.coins -= it.price; save.owned[tab].push(id); save.equip[tab] = id; A.sfx.coins(); toast(`${it.name} unlocked!`, 'gold'); }
       if (op === 'eq') save.equip[tab] = id;
       ST.save(); renderHall(); refresh();
@@ -1380,25 +1503,38 @@ function confetti() {
 let guard = false;
 function needGuard() { return !!(G || modals.length || !$('#sheet').hidden); }
 function syncGuard() { if (needGuard() && !guard) { history.pushState({ guard: 1 }, ''); guard = true; } }
+// One back step. Returns false when there is nothing left to close (the hall itself).
+function backStep() {
+  const top = modals[modals.length - 1];
+  if (!top && !$('#chat-panel').hidden) { chatOpen(false); return true; }
+  if (!top && !$('#emoji-pick').hidden) { $('#emoji-pick').hidden = true; return true; }
+  if (top) { if (!top.opts.noClose) top.close(); return true; }
+  if (!$('#sheet').hidden) { closeSetup(); return true; }
+  if (G) { openPause(); return true; }
+  return false;
+}
 window.addEventListener('popstate', () => {
   guard = false;
-  const top = modals[modals.length - 1];
-  if (!top && !$('#chat-panel').hidden) { chatOpen(false); syncGuard(); return; }
-  if (top) { if (!top.opts.noClose) top.close(); }
-  else if (!$('#sheet').hidden) closeSetup();
-  else if (G) openPause();
-  else { history.back(); return; } // nothing to close: leave like a normal back press
+  if (NATIVE.isNative) return; // the Android back button is handled natively below
+  if (!backStep()) { history.back(); return; } // nothing to close: leave like a normal back press
   syncGuard();
 });
+// Android back button: close the top layer; at the hall, press twice to exit.
+let lastBack = 0;
+function nativeBack() {
+  if (backStep()) { NATIVE.haptic('select'); return; }
+  if (Date.now() - lastBack < 2000) { persistGame(); ST.save(true); NATIVE.exitApp(); return; }
+  lastBack = Date.now(); toast('Press back again to exit');
+}
 
 // ================= errors =================
 window.addEventListener('error', (e) => console.error('error', e.message));
 window.addEventListener('unhandledrejection', (e) => console.error('rejection', e.reason));
 
 // Debug hooks for automated tests
-window.LR = { ON, NET, E, get G() { return G; }, get stage() { return stage; }, save, startTable, leaveTable, toast, force: (v) => (forced = v) };
+window.LR = { ON, NET, E, back: () => nativeBack(), get G() { return G; }, get stage() { return stage; }, save, startTable, leaveTable, toast, force: (v) => (forced = v) };
 
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.host)) {
+if (!NATIVE.isNative && 'serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.host)) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs on the Android emulator in CI: installs the test-ads build, taps through the app and saves screenshots.
+set -u
+APK="$1"; OUT="$2"; PKG=com.resiliencetechlabs.ludoroyale
+mkdir -p "$OUT"
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+tap_text() { # tap the first on-screen element whose text or content-desc matches
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local b; b=$(python3 - "$1" <<'PY'
+import re,sys
+t=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read(); want=sys.argv[1]
+for m in re.finditer(r'<node [^>]*>', t):
+    n=m.group(0); tx=re.search(r' text="([^"]*)"',n); cd=re.search(r'content-desc="([^"]*)"',n); bd=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if bd and ((tx and tx.group(1).strip()==want) or (cd and cd.group(1).strip()==want)):
+        x1,y1,x2,y2=map(int,bd.groups())
+        if x2>x1 and y2>y1: print((x1+x2)//2,(y1+y2)//2); break
+PY
+); if [ -n "$b" ]; then adb shell input tap $b; echo "tap '$1' at $b"; else echo "not found: $1"; fi; }
+adb install -r "$APK"
+adb logcat -c
+adb shell am start -n $PKG/.MainActivity
+sleep 45; shot 01-hall
+tap_text "Shop"; sleep 6; shot 02-shop
+tap_text "Profile"; sleep 5; shot 03-profile
+tap_text "Online"; sleep 8; shot 04-online
+adb shell input keyevent 4; sleep 3; shot 05-back-to-hall
+tap_text "Quick Play"; sleep 20; shot 06-game
+adb shell input keyevent 4; sleep 3; shot 07-pause
+adb logcat -d > "$OUT/logcat.txt"
+grep -E "\[native\]|Capacitor/Console|AdMob|Ads|chromium" "$OUT/logcat.txt" | grep -v "^$" | tail -300 > "$OUT/app-log.txt" || true
+ls -la "$OUT"

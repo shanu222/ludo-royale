@@ -336,3 +336,68 @@ svg { width: 22px; height: 22px; display: block; }
 .cardtgt button.on { border-color: var(--gold); background: rgba(228,183,90,.16); }
 .btn.danger { color: #ff9b8a; border-color: rgba(255,120,100,.45); }
 .modal a { color: var(--gold2, #f3d27a); }
+
+/* ================= Android app shell ================= */
+:root { --ad-h: 0px; --tab-h: 0px; }
+.app.tabs-on { --tab-h: calc(64px + var(--sab)); }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-template-columns: repeat(5, 1fr); height: calc(64px + var(--sab)); padding: 6px 6px var(--sab); background: rgba(18, 9, 5, .94); border-top: 1px solid rgba(228,183,90,.22); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 -10px 30px rgba(0,0,0,.45); }
+.tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #a38f74; font-size: 11px; font-weight: 600; letter-spacing: .01em; border-radius: 14px; transition: color .15s; }
+.tabbar button svg { width: 24px; height: 24px; transition: transform .2s; }
+.tabbar button::before { content: ''; position: absolute; top: 2px; width: 56px; height: 30px; border-radius: 15px; background: rgba(228,183,90,.16); transform: scaleX(.4); opacity: 0; transition: transform .25s cubic-bezier(.2,.9,.3,1.2), opacity .2s; }
+.tabbar button.on { color: var(--gold2); }
+.tabbar button.on::before { transform: scaleX(1); opacity: 1; }
+.tabbar button > * { position: relative; }
+.tabbar .tab-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; background: radial-gradient(circle at 30% 30%, #5a2a16, #2a120a); border: 1.5px solid currentColor; }
+.tabbar .dot { position: absolute; top: 4px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 0 2px #120905; }
+
+/* hall in the app: tabs replace the top icon row; buttons sit above the tab bar and the banner */
+.app #btn-daily, .app #btn-shop, .app #btn-profile { display: none; }
+.app .hall-top { justify-content: flex-end; }
+.app .hall-top .right { width: 100%; }
+.app .hall-top .coins { margin-right: auto; }
+.app .hall-bottom { bottom: calc(14px + var(--tab-h) + var(--ad-h)); transition: bottom .25s; }
+.app #btn-online { display: none; }
+.app #toasts { z-index: 90; }
+.app #splash { display: none; }
+.app, .app body { -webkit-touch-callout: none; }
+
+/* tab pages: full screen, header bar, content scrolls, tab bar stays visible */
+.app .mback.page { inset: 0 0 var(--tab-h) 0; display: flex; flex-direction: column; align-items: stretch; padding: 0; background: linear-gradient(180deg, #1d0d07, #140906); backdrop-filter: none; -webkit-backdrop-filter: none; animation: pagein .22s ease-out; }
+@keyframes pagein { from { opacity: 0; transform: translateY(12px); } }
+.app .page-bar { display: flex; align-items: center; gap: 12px; padding: calc(8px + var(--sat)) 14px 8px; border-bottom: 1px solid rgba(228,183,90,.16); background: rgba(24,11,7,.96); }
+.app .page-bar b { flex: 1; font-family: var(--serif); font-size: 20px; letter-spacing: .05em; color: #fff1cf; }
+.app .page-bar .ibtn { width: 40px; height: 40px; background: transparent; border-color: transparent; }
+.app .mini-coins { height: 36px; padding: 0 12px 0 8px; font-size: 14px; }
+.app .mback.page .modal { width: 100%; max-width: 640px; margin: 0 auto; flex: 1; max-height: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; padding: 16px 16px 28px; overscroll-behavior: contain; touch-action: pan-y; }
+.app .mback.page .modal > .x { display: none; }
+.app .mback.page .modal > .kicker:first-of-type + h2, .app .mback.page .modal > .kicker:first-of-type { display: none; }
+
+/* dialogs in the app: bottom sheets */
+.app .mback:not(.page) { place-items: end center; padding: 0; z-index: 70; }
+.app .mback:not(.page) .modal { width: 100%; max-width: 560px; max-height: 88vh; border-radius: 26px 26px 0 0; border-bottom: 0; padding-bottom: calc(22px + var(--sab)); animation: up .3s cubic-bezier(.2,.9,.3,1.1); }
+.app .mback:not(.page) .modal::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 2px; background: rgba(228,183,90,.35); margin: -8px auto 12px; }
+
+/* list rows (profile page) */
+.me-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; }
+.me-head h2 { margin: 0 !important; display: block !important; }
+.me-head .muted { margin: 2px 0 0; }
+.me-av { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; font-size: 38px; background: radial-gradient(circle at 30% 30%, #5a2a16, #2a120a); border: 1px solid var(--line); flex: none; }
+.list { margin-top: 14px; border-radius: 18px; overflow: hidden; background: rgba(255,240,210,.04); border: 1px solid rgba(228,183,90,.16); }
+.list-row { display: flex; width: 100%; align-items: center; gap: 14px; padding: 13px 14px; text-align: left; border-bottom: 1px solid rgba(228,183,90,.1); }
+.list-row:last-child { border-bottom: 0; }
+.list-row:active { background: rgba(228,183,90,.08); }
+.list-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.list-row b { display: block; font-size: 15px; font-weight: 600; color: #fff1dc; }
+.list-row small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.lr-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(228,183,90,.1); font-size: 17px; flex: none; }
+.list-row .chev { width: 18px; height: 18px; color: #8a7458; transform: rotate(180deg); }
+.app-ver { text-align: center; margin-top: 18px; font-size: 12px; }
+
+/* rewarded ads */
+.free-coins { display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; padding: 12px 12px 12px 14px; border-radius: 16px; background: linear-gradient(90deg, rgba(228,183,90,.16), rgba(228,183,90,.05)); border: 1px solid var(--line); }
+.free-coins > div { flex: 1; min-width: 0; }
+.free-coins b { display: block; color: #fff1cf; }
+.free-coins small { display: block; color: var(--muted); font-size: 12px; }
+.fc-ic { font-size: 26px; }
+.btn.reward { margin-top: 14px; color: #fff3d6; background: linear-gradient(180deg, #3d7a3a, #24561f); border: 1px solid rgba(160,230,140,.35); }
+.btn.reward .play-ic { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.2); font-size: 10px; }
