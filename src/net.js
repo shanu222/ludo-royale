@@ -31,6 +31,16 @@ export async function ensureAccount(name, avatar) {
 }
 export function setUser(u) { st.user = u; persist(); }
 
+// Permanently delete the online account on the server, then forget it on this device.
+export async function deleteAccount() {
+  await request('/api/me', { method: 'DELETE' });
+  st.wantOpen = false; clearTimeout(st.timer);
+  st.token = null; st.user = null;
+  try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+  if (st.ws) { try { st.ws.close(); } catch (e) { /* ignore */ } }
+  emit({ type: 'account_deleted' });
+}
+
 export function connect() {
   if (!enabled() || !st.token) return;
   st.wantOpen = true;

@@ -30,7 +30,7 @@ const API_URL = (process.env.API_URL || '').trim().replace(/\/+$/, '');
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
 if (API_URL && !/^https?:\/\//.test(API_URL)) { console.error('API_URL must start with https://'); process.exit(1); }
 const page = (withPwa) => tpl
-  .replace('/*CONFIG*/', () => `window.LR_API=${JSON.stringify(withPwa ? API_URL : '')};window.LR_PUBLIC_URL=${JSON.stringify(PUBLIC_URL)};`)
+  .replace('/*CONFIG*/', () => `window.LR_API=${JSON.stringify(withPwa ? API_URL : '')};window.LR_PUBLIC_URL=${JSON.stringify(PUBLIC_URL)};${process.env.ADS_TEST ? 'window.LR_ADS_TEST=1;' : ''}`)
   .replace('<!--MANIFEST-->', () => withPwa ? '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png">' : '')
   .replace('/*CSS*/', () => css)
   .replace('/*JS*/', () => safeJs);

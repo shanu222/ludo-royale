@@ -3,5 +3,26 @@
   "appName": "Ludo Royale",
   "webDir": "dist",
   "backgroundColor": "#140b07",
-  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false }
+  "server": {
+    "androidScheme": "https",
+    "hostname": "ludo-royale-zeta.vercel.app"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 0,
+      "backgroundColor": "#140b07",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
+    }
+  }
 }

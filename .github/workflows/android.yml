@@ -1,0 +1,101 @@
+# Builds the Android release (unsigned AAB + APK) on GitHub's machines.
+# Signing happens offline with the private upload key, which is never stored in this repo.
+name: Android build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, play-release]
+    paths: ['android/**', 'src/**', 'public/**', 'capacitor.config.json', 'package.json', 'build.mjs', '.github/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+env:
+  API_URL: https://ludo-royale-production-02104082.up.railway.app
+  PUBLIC_URL: https://ludo-royale-zeta.vercel.app
+  BUNDLETOOL_VERSION: 1.18.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Android SDK (preinstalled on the runner)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build web app
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx cap sync android
+
+      - name: Build release AAB and APK (unsigned)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - name: Collect outputs
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/bundle/release/app-release.aab out/ludo-royale-unsigned.aab
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/ludo-royale-unsigned.apk
+          cp android/app/build/outputs/mapping/release/mapping.txt out/mapping.txt || true
+          BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
+          cp "$BT/lib/apksigner.jar" out/apksigner.jar
+          curl -sSL -o out/bundletool.jar "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          echo "commit=${GITHUB_SHA}" > out/BUILD_INFO.txt
+          grep -E "versionCode|versionName" android/app/build.gradle >> out/BUILD_INFO.txt
+          ls -la out
+
+      # Device check: a debug build with Google's test ads, run on an Android emulator.
+      - name: Build test-ads debug APK
+        run: |
+          ADS_TEST=1 npm run build
+          npx cap sync android
+          cd android && ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../out/ludo-royale-test-ads-debug.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Run on Android emulator and take screenshots
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash .github/scripts/device-shots.sh out/ludo-royale-test-ads-debug.apk out/device
+
+      - uses: actions/upload-artifact@v4
+        with: { name: ludo-royale-android-unsigned, path: out, retention-days: 14 }
+
+      # Unsigned outputs also go to the android-build branch so they can be fetched and signed offline.
+      - name: Publish to android-build branch
+        run: |
+          cd out
+          echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git init -q -b android-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Android build ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" android-build
