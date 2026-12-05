@@ -1,6 +1,6 @@
 # Ludo Royale: Google Play listing and Play Console answers
 
-App: **Ludo Royale** · package `com.resiliencetechlabs.ludoroyale` · version 1.0.0 (versionCode 1)
+App: **Ludo Royale** · package `com.resiliencetechlabs.ludoroyale` · version 1.1.0 (versionCode 2)
 Developer: Resilience Technologies Labs (SMC-Private) Limited (organisation account)
 
 ---
@@ -51,7 +51,7 @@ MORE TO ENJOY
 • Your game saves after every move, so you can pick up where you left off.
 • Offline modes work without the internet.
 
-No real-money purchases. Coins have no cash value and cannot be bought.
+Free to play with ads. No real-money purchases: coins have no cash value and cannot be bought.
 
 Made in Pakistan by Resilience Technologies Labs.
 ```
@@ -79,8 +79,7 @@ Tip: add 7-inch and 10-inch tablet screenshots later to appear in tablet search.
 
 **App access:** All functionality is available without special access. (Online play creates a guest account automatically; no login details are needed.)
 
-**Ads:** No, the app does not contain ads.
-(If you add AdMob later, change this to Yes and update the Data safety form and privacy policy first.)
+**Ads:** **Yes, my app contains ads.** (Google AdMob: banner on the hall screen, interstitial between games, optional rewarded videos.) The store page will show "Contains ads".
 
 **Content rating (IARC questionnaire):**
 - Category: Game
@@ -89,6 +88,7 @@ Tip: add 7-inch and 10-inch tablet screenshots later to appear in tablet search.
 - Users can interact or exchange content with other users: **Yes** (table chat, friend requests)
 - Shares the user's current physical location with other users: No
 - Allows users to purchase digital goods: No
+- Ads: the questionnaire does not change the rating for standard AdMob ads
 - Unrestricted internet access (web browser): No
 - Expected result: Everyone / PEGI 3 / IARC 3+, with the "Users Interact" notice
 
@@ -107,7 +107,9 @@ Tip: add 7-inch and 10-inch tablet screenshots later to appear in tablet search.
 | Account creation | "My app allows users to create an account" → username/other (guest account, no password) |
 | Delete account URL | https://ludo-royale-zeta.vercel.app/delete-account.html |
 
-Data types to declare (all **Collected**, **not Shared**, **Optional** (only for online play), **not processed ephemerally**):
+Data types to declare:
+
+Your own game server (**Collected**, **not Shared**, **Optional**, only for online play):
 | Category → type | Purposes |
 |---|---|
 | Personal info → **Name** (display name/nickname) | App functionality |
@@ -115,27 +117,46 @@ Data types to declare (all **Collected**, **not Shared**, **Optional** (only for
 | Messages → **Other in-app messages** (table chat, kept in reports) | App functionality, Fraud prevention, security and compliance |
 | App activity → **Other actions** (online game results, friends, blocks) | App functionality |
 
-Do not declare: location, contacts, photos, files, financial info, device IDs, advertising ID, crash logs, analytics (none are collected).
+Google AdMob SDK (**Collected** and **Shared**, **Required**, i.e. users can't turn it off inside the app):
+| Category → type | Collected for | Shared for |
+|---|---|---|
+| Device or other IDs → **Device or other IDs** (advertising ID) | Advertising or marketing, Analytics, Fraud prevention | Advertising or marketing |
+| Location → **Approximate location** (from IP) | Advertising or marketing, Analytics, Fraud prevention | Advertising or marketing |
+| App activity → **App interactions** (ad views and taps) | Advertising or marketing, Analytics | Advertising or marketing |
+| App info and performance → **Diagnostics** and **Crash logs** | Analytics, Fraud prevention | Analytics |
+
+(Google's guide for this form: https://developers.google.com/admob/android/privacy/play-data-disclosure)
+Do not declare: precise location, contacts, photos, files, financial info, health.
 Service providers (Vercel, Railway) processing data for you do not count as "sharing".
 
-**Permissions:** only INTERNET and VIBRATE (no sensitive permissions to declare).
+**Advertising ID declaration** (App content → Advertising ID): **Yes**, the app uses an advertising ID, for **Advertising or marketing** and **Analytics**. The manifest includes `com.google.android.gms.permission.AD_ID`.
+
+**Permissions:** INTERNET, ACCESS_NETWORK_STATE, VIBRATE and AD_ID (no sensitive permissions to declare).
 
 ---
 
-## 3. Release
+## 3. AdMob setup
+- App ID `ca-app-pub-3753880887983252~4405560426` (in `AndroidManifest.xml`).
+- Ad units: banner `…/8229219970`, interstitial `…/6500371180`, rewarded `…/7298622544` (in `src/native.js`).
+- `app-ads.txt` is live at https://sustainablesolution360.com/app-ads.txt. The Play listing's **website must be sustainablesolution360.com** so AdMob can verify it.
+- After the app is published, in AdMob → Apps → Ludo Royale → App settings → **App store details → Add**, link the Play listing. AdMob reviews the app, then ads serve fully.
+- AdMob → Privacy & messaging: create a **European regulations (GDPR)** message for Ludo Royale and publish it. The app shows it automatically through the consent form.
+- Never tap your own live ads. Test with the `ludo-royale-test-ads-debug.apk` build, which shows Google's sample ads.
 
-1. **App integrity → App signing:** use Play App Signing (default). Upload `ludo-royale-1.0.0.aab`; it is signed with your upload key:
+## 4. Release
+
+1. **App integrity → App signing:** use Play App Signing (default). Upload `ludo-royale-1.1.0.aab`; it is signed with your upload key:
    - SHA-1 `AD:15:E4:8A:A0:0D:68:9D:DA:1C:A5:25:3B:0A:20:97:41:74:5C:1A`
    - SHA-256 `EA:22:FE:E2:99:EA:50:D1:1B:92:BC:86:C4:68:98:D9:D8:60:CF:0E:D2:CC:44:02:B0:D6:80:08:12:DE:F7:C4`
-2. Upload `mapping-1.0.0.txt` as the deobfuscation file for this release (App bundle explorer → Downloads), so crash reports are readable.
+2. Upload `mapping-1.1.0.txt` as the deobfuscation file for this release (App bundle explorer → Downloads), so crash reports are readable.
 3. Start with **Testing → Internal testing**, install from Play on a real phone, check: online quick match, friend code, chat, report, delete account, back button, offline play.
 4. Then **Production → Create new release**, same AAB, countries: all (or start with Pakistan), release notes:
    ```
-   First release of Ludo Royale: classic Ludo in a 3D royal hall with real dice, bots, Pass & Play, Power Ludo, Team 2v2 and online play with friends.
+   First release of Ludo Royale: classic Ludo in a 3D royal hall with real dice, bots, Pass & Play, Power Ludo, Team 2v2 and online play with friends. Watch optional videos for free coins.
    ```
 5. Organisation developer accounts do not need the 12-tester closed test that new personal accounts need.
 
-## 4. Moderation
+## 5. Moderation
 Reports arrive in the `reports` table on Railway Postgres:
 ```sql
 SELECT id, created_at, reason, reported_name, details, chat FROM reports WHERE status = 'open' ORDER BY created_at DESC;
