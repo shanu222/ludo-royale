@@ -22,8 +22,8 @@ adb install -r "$APK"
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
 sleep 45; shot 00-first-run
-tap_text "EDITTEXT"; sleep 1; adb shell input text Shahnawaz; sleep 1; adb shell input keyevent 111; sleep 1
-tap_text "Enter the hall"; sleep 8; shot 01-hall
+adb shell input tap 495 1377; sleep 2; adb shell input text Shahnawaz; sleep 1; shot 00b-name
+adb shell input keyevent 111; sleep 1; adb shell input tap 540 1989; sleep 8; shot 01-hall
 tap_text "Shop"; sleep 6; shot 02-shop
 tap_text "Profile"; sleep 5; shot 03-profile
 tap_text "Challenges"; sleep 5; shot 04-challenges
@@ -35,5 +35,5 @@ tap_text "QUICK PLAY"; tap_text "Quick Play"; sleep 25; shot 06-game
 adb shell input swipe 540 1500 540 700 150; sleep 8; shot 06b-game-rolled
 adb shell input keyevent 4; sleep 3; shot 07-pause
 adb logcat -d > "$OUT/logcat.txt"
-grep -E "\[native\]|Capacitor/Console|AdMob|Ads|chromium" "$OUT/logcat.txt" | grep -v "^$" | tail -300 > "$OUT/app-log.txt" || true
+grep -E "\[native\]|\[gfx\]|Capacitor/Console|AdMob|Ads|chromium" "$OUT/logcat.txt" | grep -v "^$" | tail -300 > "$OUT/app-log.txt" || true
 ls -la "$OUT"

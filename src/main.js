@@ -53,6 +53,14 @@ async function boot() {
     console.error(e); setFill(100, 'Could not start 3D graphics on this device. Please restart the app.'); return;
   }
   stage.autoQuality = save.settings.quality === 'auto';
+  // Graphics context lost (Android can drop it under memory pressure or in the background):
+  // let the browser restore it, and if it does not come back quickly, reload with the game saved.
+  const cv = $('#stage'); let lostTimer = 0;
+  cv.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); console.warn('[gfx] context lost');
+    clearTimeout(lostTimer); lostTimer = setTimeout(() => { persistGame(); ST.save(true); location.reload(); }, 2500);
+  });
+  cv.addEventListener('webglcontextrestored', () => { console.warn('[gfx] context restored'); clearTimeout(lostTimer); });
   stage.speed = speed();
   setFill(60, 'Lighting the chandeliers…');
   wireStage(); buildLabels(); wireHall(); wireGame(); wireChat(); wireTabs();
