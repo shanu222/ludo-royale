@@ -11,7 +11,9 @@ import re,sys
 t=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read(); want=sys.argv[1]
 for m in re.finditer(r'<node [^>]*>', t):
     n=m.group(0); tx=re.search(r' text="([^"]*)"',n); cd=re.search(r'content-desc="([^"]*)"',n); bd=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if bd and ((tx and tx.group(1).strip()==want) or (cd and cd.group(1).strip()==want)):
+    cl=re.search(r' class="([^"]*)"',n); hint=re.search(r' hint="([^"]*)"',n)
+    hit=(tx and tx.group(1).strip()==want) or (cd and cd.group(1).strip()==want) or (hint and hint.group(1).strip()==want) or (want=='EDITTEXT' and cl and cl.group(1)=='android.widget.EditText')
+    if bd and hit:
         x1,y1,x2,y2=map(int,bd.groups())
         if x2>x1 and y2>y1: print((x1+x2)//2,(y1+y2)//2); break
 PY
@@ -20,7 +22,7 @@ adb install -r "$APK"
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
 sleep 45; shot 00-first-run
-tap_text "Your name"; sleep 1; adb shell input text Shahnawaz; sleep 1; adb shell input keyevent 111; sleep 1
+tap_text "EDITTEXT"; sleep 1; adb shell input text Shahnawaz; sleep 1; adb shell input keyevent 111; sleep 1
 tap_text "Enter the hall"; sleep 8; shot 01-hall
 tap_text "Shop"; sleep 6; shot 02-shop
 tap_text "Profile"; sleep 5; shot 03-profile
@@ -28,7 +30,9 @@ tap_text "Challenges"; sleep 5; shot 04-challenges
 tap_text "Online"; sleep 10; shot 04-online
 adb shell input keyevent 4; sleep 3; shot 05-back-to-hall
 adb shell input keyevent 4; sleep 2; shot 05b-press-back-again-toast
-tap_text "Quick Play"; sleep 20; shot 06-game
+sleep 8; shot 05c-hall-later
+tap_text "QUICK PLAY"; tap_text "Quick Play"; sleep 25; shot 06-game
+adb shell input swipe 540 1500 540 700 150; sleep 8; shot 06b-game-rolled
 adb shell input keyevent 4; sleep 3; shot 07-pause
 adb logcat -d > "$OUT/logcat.txt"
 grep -E "\[native\]|Capacitor/Console|AdMob|Ads|chromium" "$OUT/logcat.txt" | grep -v "^$" | tail -300 > "$OUT/app-log.txt" || true
