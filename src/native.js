@@ -8,7 +8,6 @@ import { Network } from '@capacitor/network';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Browser } from '@capacitor/browser';
-import { InAppReview } from '@capacitor-community/in-app-review';
 import { AdMob, BannerAdPosition, BannerAdSize, BannerAdPluginEvents, InterstitialAdPluginEvents, RewardAdPluginEvents, AdmobConsentStatus } from '@capacitor-community/admob';
 
 // LR_FORCE_APP lets automated browser tests render the app shell.
@@ -60,7 +59,7 @@ export async function share(title, text, url) {
 }
 
 // ---------- rate the app ----------
-export async function askReview() { if (isNative) try { await InAppReview.requestReview(); } catch (e) { log('review', e); } }
+export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.resiliencetechlabs.ludoroyale';
 
 // ---------- ads (Google AdMob) ----------
 // Release IDs for Ludo Royale. A build made with ADS_TEST=1 uses Google's sample ads instead.

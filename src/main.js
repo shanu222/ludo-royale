@@ -736,7 +736,7 @@ function showResults(g) {
       }
       close(); const cfg = g.cfg; leaveTable(false);
       await NATIVE.ads.between(sessionGames);
-      if (won && human && save.stats.wins >= 3 && !localStorage.getItem('lr.reviewAsked')) { localStorage.setItem('lr.reviewAsked', '1'); NATIVE.askReview(); }
+      if (won && human && save.stats.wins >= 3 && !localStorage.getItem('lr.reviewAsked')) { localStorage.setItem('lr.reviewAsked', '1'); setTimeout(rateModal, 600); }
       if (a === 'again') { if (g.online) onlineModal('play'); else startTable(cfg); }
     },
   });
@@ -1253,6 +1253,11 @@ async function watchForCoins() {
   save.coins += 50; ST.save(true); renderHall(); A.sfx.coins(); NATIVE.haptic('success'); toast('+50 coins', 'gold');
 }
 
+function rateModal() {
+  modal(`<div style="text-align:center"><div style="font-size:44px">⭐</div><h2>Enjoying Ludo Royale?</h2><p class="muted">A quick rating on Google Play helps other players find the hall. It takes a few seconds.</p></div>
+    <div class="acts"><button class="btn ghost" data-a="later">Not now</button><button class="btn gold" data-a="rate">Rate the game</button></div>`, { onAction: (a, close) => { close(); if (a === 'rate') NATIVE.openUrl(NATIVE.PLAY_URL); } });
+}
+
 function meModal() {
   const s = save.stats; const p = save.profile;
   const row = (a, ic, t, sub) => `<button class="list-row" data-a="${a}"><span class="lr-ic">${ic}</span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><svg class="chev"><use href="#i-back"/></svg></button>`;
@@ -1277,7 +1282,7 @@ function meModal() {
       if (a === 'settings') settingsModal();
       if (a === 'rules') rulesModal();
       if (a === 'tables') tablesModal();
-      if (a === 'rate') NATIVE.openUrl('https://play.google.com/store/apps/details?id=com.resiliencetechlabs.ludoroyale');
+      if (a === 'rate') NATIVE.openUrl(NATIVE.PLAY_URL);
       if (a === 'adprivacy') NATIVE.ads.showPrivacyOptions();
       if (a === 'privacy') NATIVE.openUrl(SITE + '/privacy.html');
       if (a === 'terms') NATIVE.openUrl(SITE + '/terms.html');
