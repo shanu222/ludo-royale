@@ -1,0 +1,4 @@
+commit=53d0be4eb2f38995b609bea8d6dd2b13d1b1ed2e
+        // Bump versionCode by 1 for every Play Store upload.
+        versionCode 2
+        versionName "1.1.0"
