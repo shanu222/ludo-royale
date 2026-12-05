@@ -3,5 +3,9 @@
   "appName": "Ludo Royale",
   "webDir": "dist",
   "backgroundColor": "#140b07",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "ludo-royale-zeta.vercel.app"
+  },
   "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false }
 }

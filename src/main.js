@@ -856,8 +856,10 @@ function renderOnline() {
   else h += `<div class="on-card"><h3>Privacy</h3>${tog('allowreq', 'Requests from anyone', 'Let players who are not your friends send you game and friend requests.', u.allowRequests !== false)}
     ${(ON.blocked || []).length ? `<h3 style="margin-top:12px">Blocked players</h3>${ON.blocked.map((x) => `<div class="frow"><span class="em">${esc(x.avatar)}</span><div class="fi"><b>${esc(x.name)}</b></div><button class="btn ghost small" data-a="unblock:${x.id}">Unblock</button></div>`).join('')}` : ''}</div>
     <div class="on-card"><h3>Your online record</h3><div class="stats"><div><b>${u.games ?? 0}</b><small>Online games</small></div><div><b>${u.wins ?? 0}</b><small>Online wins</small></div><div><b>${u.games ? Math.round(((u.wins || 0) / u.games) * 100) : 0}%</b><small>Win rate</small></div></div>
-    <p class="muted" style="margin-top:12px">Your name and avatar are shared with players at your table. Reactions use a fixed list, so there's no free chat with strangers.</p>
-    <div class="acts"><button class="btn ghost" data-a="editprofile">Edit name & avatar</button></div></div>`;
+    <p class="muted" style="margin-top:12px">Your name and avatar are shown to other players. Table chat is filtered, and you can mute, block or report anyone from their player card.</p>
+    <div class="acts"><button class="btn ghost" data-a="editprofile">Edit name & avatar</button></div></div>
+    <div class="on-card"><h3>Account</h3><p class="muted">${policyLinks()}</p>
+    <div class="acts"><button class="btn ghost danger" data-a="delacct">Delete online account</button></div></div>`;
   return h;
 }
 
@@ -899,6 +901,7 @@ function renderPlayersTab() {
   h += list.map((x) => `<div class="frow"><span class="em">${esc(x.avatar)}</span><div class="fi"><b>${esc(x.name)}</b><small class="st-${x.status}">${st(x)}</small></div>
     ${x.status !== 'playing' ? `<button class="btn gold small" data-a="challenge:${x.id}">Play</button>` : ''}
     ${!x.friend ? (pending.has(x.id) ? '<small class="muted">Requested</small>' : `<button class="btn ghost small" data-a="connect:${x.id}">Add</button>`) : ''}
+    <button class="mini" data-a="report:${x.id}:${esc(x.name)}" aria-label="Report ${esc(x.name)}" title="Report">🚩</button>
     <button class="mini" data-a="block:${x.id}:${esc(x.name)}" aria-label="Block ${esc(x.name)}" title="Block">⛔</button></div>`).join('');
   return h + '</div>';
 }
@@ -972,6 +975,8 @@ async function onlineAction(a) {
     case 'block':
       confirmModal('Block ' + esc(extra || 'this player') + '?', 'They won\u2019t be able to send you requests or see you in the players list. You can unblock them in Profile.', 'Block', async () => { try { await NET.request('/api/blocks', { method: 'POST', body: { userId: arg } }); toast('Player blocked'); loadBlocked(); loadFriends(); NET.send({ t: 'players' }); } catch (e) { toast(e.message); } });
       return;
+    case 'report': reportModal(arg, extra || 'this player'); return;
+    case 'delacct': deleteAccountFlow(); return;
     case 'unblock': try { await NET.request('/api/blocks/' + arg, { method: 'DELETE' }); toast('Player unblocked'); loadBlocked(); } catch (e) { toast(e.message); } return;
     default: return;
   }
@@ -1046,7 +1051,7 @@ function playerCard(pi) {
       else acts += `<button class="btn gold" data-a="friend:${uid}">Add friend</button>`;
     }
     acts += `<button class="btn ghost" data-a="mute">${muted ? 'Unmute' : 'Mute'}</button>`;
-    if (uid) acts += '<button class="btn ghost" data-a="block">Block</button>';
+    if (uid) acts += '<button class="btn ghost" data-a="block">Block</button><button class="btn ghost" data-a="report">Report</button>';
   }
   const md = modal(`<div class="pcard-modal" style="--pc: var(--${p.color})"><div class="who"><span class="em">${esc(p.avatar || '🙂')}</span><div><b>${esc(p.name)}</b><small>${CNAME[p.color]} · ${status}</small></div></div>
     <div class="stats"><div><b>${p.tokens.filter((t) => t === E.HOME).length}/${p.tokens.length}</b><small>Home</small></div><div><b>${p.stats.captures}</b><small>Captures</small></div><div><b>${p.stats.sixes}</b><small>Sixes</small></div></div>
@@ -1060,6 +1065,7 @@ function playerCard(pi) {
         if (MUTED.has(key)) { MUTED.delete(key); toast(`${p.name} unmuted`); } else { MUTED.add(key); toast(`${p.name} muted. You won't see their messages or reactions.`); }
         saveMuted(); close();
       }
+      if (op === 'report') { close(); reportModal(uid, p.name); return; }
       if (op === 'block') confirmModal(`Block ${esc(p.name)}?`, 'You won’t see their messages, and they can’t send you requests. The game continues.', 'Block', async () => {
         try { await NET.request('/api/blocks', { method: 'POST', body: { userId: uid } }); MUTED.add(uid); saveMuted(); toast(`${p.name} blocked`); loadFriends(); } catch (e) { toast(e.message); }
         close();
@@ -1192,6 +1198,43 @@ function rulesModal() {
   </div><div class="acts"><button class="btn gold" data-a="ok">Got it</button></div>`, { onAction: (a, close) => close() });
 }
 
+// ---- policies, reports and account deletion (Google Play requirements) ----
+const SITE = (window.LR_PUBLIC_URL || 'https://ludo-royale-zeta.vercel.app').replace(/\/+$/, '');
+function policyLinks() {
+  return `<a href="${SITE}/privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="${SITE}/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="${SITE}/delete-account.html" target="_blank" rel="noopener">Account deletion</a>`;
+}
+
+const REPORT_REASONS = [['offensive_chat', 'Offensive or rude chat'], ['offensive_name', 'Offensive name or avatar'], ['harassment', 'Harassment or bullying'], ['cheating', 'Cheating or abuse of the game'], ['spam', 'Spam or advertising'], ['other', 'Something else']];
+function reportModal(userId, name) {
+  if (!userId) return;
+  let reason = 'offensive_chat';
+  const m = modal(`<p class="kicker">Report a player</p><h2>Report ${esc(name)}</h2>
+    <p class="muted">Reports go to the Ludo Royale moderation team with this player's recent table chat. We review every report and remove players who break the rules.</p>
+    <div class="cardtgt" id="rp-reasons">${REPORT_REASONS.map(([k, l]) => `<button data-a="r:${k}" class="${k === reason ? 'on' : ''}"><span><b>${l}</b></span></button>`).join('')}</div>
+    <div class="field"><label>Anything else? (optional)</label><input class="inp" id="rp-details" maxlength="300" placeholder="What happened"></div>
+    <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rp-block" checked> Also block this player</label>
+    <div class="acts"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn gold" data-a="send">Send report</button></div>`, {
+    onAction: async (a, close) => {
+      if (a.startsWith('r:')) { reason = a.slice(2); $$('#rp-reasons button', m.back).forEach((b) => b.classList.toggle('on', b.dataset.a === a)); return; }
+      if (a === 'cancel') { close(); return; }
+      if (a !== 'send') return;
+      const details = ($('#rp-details', m.back)?.value || '').trim(); const alsoBlock = !!$('#rp-block', m.back)?.checked;
+      try {
+        await NET.request('/api/reports', { method: 'POST', body: { userId, reason, details } });
+        if (alsoBlock) { try { await NET.request('/api/blocks', { method: 'POST', body: { userId } }); MUTED.add(userId); saveMuted(); loadBlocked(); loadFriends(); } catch (e) { /* report still sent */ } }
+        toast(`Thanks. Your report about ${name} was sent${alsoBlock ? ' and they are blocked' : ''}.`, 'gold'); close();
+      } catch (e) { toast(e.message); }
+    },
+  });
+}
+
+function deleteAccountFlow() {
+  if (!NET.hasAccount()) { toast('There is no online account on this device.'); return; }
+  confirmModal('Delete your online account?', 'This permanently deletes your online name, avatar, friend code, friends, requests, blocks and online record from our server. Finished games keep only an anonymous “Deleted player”. Your offline progress on this device stays. This cannot be undone.', 'Delete forever', async () => {
+    try { await NET.deleteAccount(); ON.user = null; ON.friends = { friends: [], incoming: [], outgoing: [] }; ON.blocked = []; if (ON.modal) { try { ON.modal.close(); } catch (e) { /* ignore */ } } toast('Your online account was deleted.', 'gold'); } catch (e) { toast(e.message); }
+  });
+}
+
 function settingsModal() {
   const st = save.settings;
   const render = () => `<p class="kicker">Settings</p><h2>Preferences</h2>
@@ -1204,11 +1247,14 @@ function settingsModal() {
     <div class="field"><label>Game speed</label>${seg('speed', [['normal', 'Normal'], ['fast', 'Fast']], st.speed)}</div>
     <div class="field"><label>Graphics</label>${seg('quality', [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], st.quality)}</div>
     <div class="acts"><button class="btn ghost" data-a="profile">Edit profile</button><button class="btn ghost" data-a="reset">Reset progress</button></div>
+    ${NET.hasAccount() ? '<div class="acts"><button class="btn ghost danger" data-a="delacct">Delete online account</button></div>' : ''}
+    <p class="muted" style="text-align:center;margin-top:10px">${policyLinks()}</p>
     <div class="acts"><button class="btn gold" data-a="done">Done</button></div>`;
   const m = modal(render(), {
     onAction: (a, close) => {
       if (a === 'done') close();
       if (a === 'profile') profileModal(false);
+      if (a === 'delacct') { close(); deleteAccountFlow(); }
       if (a === 'reset') confirmModal('Reset all progress?', 'Coins, skins, stats and challenges will be cleared.', 'Reset', () => { const s2 = ST.reset(); Object.assign(save, s2); if (!G) renderHall(); toast('Progress reset'); close(); });
     },
   });

@@ -69,6 +69,35 @@ export async function updateUser(id, { name, avatar, allowRequests }) {
   return rows[0];
 }
 
+// Delete an account and everything tied to it. Friendships, blocks and pending requests go with the
+// user row (ON DELETE CASCADE). Finished-game records keep only an anonymous "Deleted player".
+export async function deleteUser(id) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`UPDATE games SET players = (
+        SELECT jsonb_agg(CASE WHEN p->>'userId' = $1 THEN (p - 'userId') || '{"name":"Deleted player"}'::jsonb ELSE p END)
+        FROM jsonb_array_elements(players) p),
+      winner_ids = array_remove(winner_ids, $1::bigint)
+      WHERE players @> jsonb_build_array(jsonb_build_object('userId', $1::text))`, [String(id)]);
+    await client.query("UPDATE reports SET reported_name = 'Deleted player' WHERE reported_id = $1", [id]);
+    const { rowCount } = await client.query('DELETE FROM users WHERE id = $1', [id]);
+    await client.query('COMMIT');
+    return rowCount > 0;
+  } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+}
+
+// ---------- reports ----------
+export const REPORT_REASONS = ['offensive_chat', 'offensive_name', 'harassment', 'cheating', 'spam', 'other'];
+export async function createReport({ reporterId, reportedId, reportedName, reason, details, chat }) {
+  const { rows } = await pool.query('INSERT INTO reports (reporter_id, reported_id, reported_name, reason, details, chat) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [reporterId, reportedId, reportedName || '', reason, details || '', JSON.stringify(chat || [])]);
+  return rows[0];
+}
+export async function recentReportCount(reporterId) {
+  const { rows } = await pool.query("SELECT count(*)::int AS n FROM reports WHERE reporter_id = $1 AND created_at > now() - interval '1 day'", [reporterId]);
+  return rows[0].n;
+}
+
 // ---------- blocks ----------
 export async function block(blocker, blocked) {
   await pool.query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [blocker, blocked]);

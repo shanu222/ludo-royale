@@ -331,3 +331,8 @@ svg { width: 22px; height: 22px; display: block; }
 .pcard-modal .who { display: flex; align-items: center; gap: 14px; margin: 4px 40px 8px 0; }
 .pcard-modal .who .em { width: 62px; height: 62px; border-radius: 18px; display: grid; place-items: center; font-size: 36px; background: rgba(0,0,0,.3); border: 2px solid var(--pc, var(--line)); }
 .pcard-modal .who b { display: block; font-size: 20px; } .pcard-modal .who small { color: var(--muted); }
+
+/* reports & account deletion */
+.cardtgt button.on { border-color: var(--gold); background: rgba(228,183,90,.16); }
+.btn.danger { color: #ff9b8a; border-color: rgba(255,120,100,.45); }
+.modal a { color: var(--gold2, #f3d27a); }

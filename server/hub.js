@@ -478,6 +478,23 @@ async function finish(room) {
   setTimeout(() => rooms.delete(room.code), 60000);
 }
 
+// Chat lines a reported player sent at the reporter's current table (evidence for moderators).
+export function chatEvidence(reporterId, reportedId) {
+  const room = rooms.get(userRoom.get(String(reporterId)));
+  if (!room || !room.chat) return [];
+  return room.chat.filter((m) => m.userId === String(reportedId)).slice(-15).map((m) => ({ text: m.text, name: m.name, at: m.at }));
+}
+
+// Account deleted: leave any room or queue and close every connection of this user.
+export function removeUser(uid) {
+  uid = String(uid);
+  dequeue(uid); leaveRoom(uid, true);
+  const set = conns.get(uid);
+  if (set) for (const ws of [...set]) { ws.user = null; ws.close(4004, 'account deleted'); }
+  conns.delete(uid); users.delete(uid);
+  for (const u of users.values()) u.blocks.delete(uid);
+}
+
 // For tests and graceful shutdown.
 export function _reset() { for (const r of rooms.values()) clearTimeout(r.timer); rooms.clear(); queues.clear(); userRoom.clear(); }
 export function shutdown() { if (wss) { for (const ws of wss.clients) ws.close(1012, 'server restarting'); wss.close(); } }

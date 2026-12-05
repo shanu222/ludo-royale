@@ -9,12 +9,14 @@
     "serve": "node tests/serve.mjs dist 4400",
     "android": "npm run build && npx cap sync android",
     "test:responsive": "python3 tests/responsive.py",
-    "test:server": "node tests/server.test.mjs",
+    "test:server": "node tests/server.test.mjs && node tests/account.test.mjs",
     "start": "node server/index.js"
   },
   "author": "Resilience Technologies Labs",
   "license": "UNLICENSED",
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.0",
     "@fontsource/cinzel": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
     "cannon-es": "^0.20.0",
@@ -27,5 +29,9 @@
   "engines": {
     "node": ">=20"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0"
+  }
 }

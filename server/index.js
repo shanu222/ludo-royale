@@ -89,6 +89,28 @@ async function route(req, res, url) {
     return json(res, 200, { user: db.publicUser(u) });
   }
 
+  if (p === '/api/me' && m === 'DELETE') {
+    const friends = await db.friendIds(me.id).catch(() => []);
+    hub.removeUser(meId);
+    await db.deleteUser(me.id);
+    for (const f of friends) hub.sendTo(f, { type: 'friend_update', what: 'removed', userId: meId });
+    return json(res, 200, { status: 'deleted' });
+  }
+
+  if (p === '/api/reports' && m === 'POST') {
+    if (limited('report:' + meId, 20, 3600000) || (await db.recentReportCount(me.id)) >= 50) return fail(res, 429, 'rate_limited', 'You have sent a lot of reports. Try again later.');
+    const b = await readBody(req);
+    const other = String(b.userId || '').replace(/\D/g, '');
+    if (!other || other === meId) return fail(res, 400, 'bad_request', 'Choose a player to report.');
+    const target = await db.userById(other);
+    if (!target) return fail(res, 404, 'no_player', 'That player is no longer available.');
+    const reason = db.REPORT_REASONS.includes(b.reason) ? b.reason : 'other';
+    const details = String(b.details || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 500);
+    const r = await db.createReport({ reporterId: me.id, reportedId: target.id, reportedName: target.name, reason, details, chat: hub.chatEvidence(meId, other) });
+    console.log('player report', r.id, reason, 'against', other);
+    return json(res, 201, { status: 'reported', id: String(r.id) });
+  }
+
   if (p === '/api/friends' && m === 'GET') {
     const rows = await db.friendsOf(me.id);
     const friends = []; const incoming = []; const outgoing = [];
@@ -184,6 +206,9 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   db.connect();
   await db.migrate();
   const server = createServer();
+  // Retention: player reports are kept for 12 months (see privacy policy).
+  const prune = () => db.pool.query("DELETE FROM reports WHERE created_at < now() - interval '12 months'").catch((e) => console.error('prune reports', e.message));
+  prune(); setInterval(prune, 86400000).unref();
   server.listen(config.port, () => console.log(`Ludo Royale server on :${config.port}`));
   const stop = () => { console.log('shutting down'); hub.shutdown(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
