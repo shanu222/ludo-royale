@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, play-release]
-    paths: ['android/**', 'src/**', 'public/**', 'capacitor.config.json', 'package.json', 'build.mjs', '.github/workflows/android.yml']
+    paths: ['android/**', 'src/**', 'public/**', 'capacitor.config.json', 'package.json', 'build.mjs', '.github/**']
 
 permissions:
   contents: write
