@@ -77,10 +77,14 @@ export const ads = {
     try {
       await AdMob.initialize({ initializeForTesting: TEST, tagForChildDirectedTreatment: false, tagForUnderAgeOfConsent: false });
       // Google's consent form (UMP). Shown only where the law needs it (EEA, UK, Switzerland and some US states).
-      let info = await AdMob.requestConsentInfo();
-      if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) info = await AdMob.showConsentForm();
-      AD.canRequest = info.canRequestAds !== false;
-      AD.privacyForm = info.privacyOptionsRequirementStatus === 'REQUIRED';
+      // If the consent check itself fails (for example no privacy message is published in AdMob yet),
+      // ads still load: Google then serves only what is allowed without consent.
+      try {
+        let info = await AdMob.requestConsentInfo();
+        if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) info = await AdMob.showConsentForm();
+        AD.canRequest = info.canRequestAds !== false;
+        AD.privacyForm = info.privacyOptionsRequirementStatus === 'REQUIRED';
+      } catch (e) { log('consent check failed, continuing', e?.message || e); AD.canRequest = true; }
       AD.ok = true;
       AdMob.addListener(BannerAdPluginEvents.SizeChanged, (s) => document.documentElement.style.setProperty('--ad-h', (s.height || 0) + 'px'));
       AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => document.documentElement.style.setProperty('--ad-h', '0px'));

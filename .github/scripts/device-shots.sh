@@ -19,11 +19,15 @@ PY
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
-sleep 45; shot 01-hall
+sleep 45; shot 00-first-run
+tap_text "Your name"; sleep 1; adb shell input text Shahnawaz; sleep 1; adb shell input keyevent 111; sleep 1
+tap_text "Enter the hall"; sleep 8; shot 01-hall
 tap_text "Shop"; sleep 6; shot 02-shop
 tap_text "Profile"; sleep 5; shot 03-profile
-tap_text "Online"; sleep 8; shot 04-online
+tap_text "Challenges"; sleep 5; shot 04-challenges
+tap_text "Online"; sleep 10; shot 04-online
 adb shell input keyevent 4; sleep 3; shot 05-back-to-hall
+adb shell input keyevent 4; sleep 2; shot 05b-press-back-again-toast
 tap_text "Quick Play"; sleep 20; shot 06-game
 adb shell input keyevent 4; sleep 3; shot 07-pause
 adb logcat -d > "$OUT/logcat.txt"

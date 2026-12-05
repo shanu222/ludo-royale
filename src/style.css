@@ -2,7 +2,7 @@
   --gold: #e4b75a; --gold2: #f6dc94; --gold3: #a87822;
   --ink: #fff6e6; --muted: #cdb99a; --glass: rgba(24, 12, 8, 0.72); --glass2: rgba(40, 20, 12, 0.86);
   --line: rgba(228, 183, 90, 0.38); --red: #e0393f; --green: #22b062; --yellow: #f5bb12; --blue: #2f7fe6;
-  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+  --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)); --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)); --sal: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px)); --sar: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --serif: 'Cinzel', 'Trajan Pro', Georgia, serif; --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
