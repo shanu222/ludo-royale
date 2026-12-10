@@ -4,3 +4,8 @@ standalone/
 ios/
 *.log
 .DS_Store
+
+# Local environment files (may contain secrets) — never commit
+.env
+.env.local
+.env.*.local
