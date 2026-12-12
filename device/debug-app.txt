@@ -1,0 +1,59 @@
+12-12 12:36:58.949  5368  5368 D Capacitor: Starting BridgeActivity
+12-12 12:36:58.971  5368  5368 D Capacitor: Registering plugin instance: CapacitorCookies
+12-12 12:36:58.981  5368  5368 D Capacitor: Registering plugin instance: WebView
+12-12 12:36:58.983  5368  5368 D Capacitor: Registering plugin instance: CapacitorHttp
+12-12 12:36:58.986  5368  5368 D Capacitor: Registering plugin instance: SystemBars
+12-12 12:36:58.991  5368  5368 D Capacitor: Registering plugin instance: AdMob
+12-12 12:36:59.025  5368  5368 D Capacitor: Registering plugin instance: App
+12-12 12:36:59.032  5368  5368 D Capacitor: Registering plugin instance: Browser
+12-12 12:36:59.034  5368  5368 D Capacitor: Registering plugin instance: Haptics
+12-12 12:36:59.035  5368  5368 D Capacitor: Registering plugin instance: Network
+12-12 12:36:59.036  5368  5368 D Capacitor: Registering plugin instance: Share
+12-12 12:36:59.044  5368  5368 D Capacitor: Registering plugin instance: SplashScreen
+12-12 12:36:59.046  5368  5368 D Capacitor: Registering plugin instance: StatusBar
+12-12 12:36:59.058  5368  5368 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-12 12:36:59.058  5368  5368 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-12 12:36:59.059  5368  5368 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-12 12:36:59.059  5368  5368 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-12 12:36:59.109  5368  5368 W Capacitor: Unable to read file at path public/plugins
+12-12 12:36:59.121  5368  5368 D Capacitor: Loading app at https://ludo-royale-zeta.vercel.app
+12-12 12:36:59.168  5368  5368 D Capacitor: App started
+12-12 12:36:59.175  5368  5368 D Capacitor/AppPlugin: Firing change: true
+12-12 12:36:59.175  5368  5368 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-12 12:36:59.175  5368  5368 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-12 12:36:59.214  5368  5368 D Capacitor: App resumed
+12-12 12:36:59.237  5368  5474 V Capacitor/NetworkPlugin: Notifying listeners for event networkStatusChange
+12-12 12:36:59.237  5368  5474 D Capacitor/NetworkPlugin: No listeners found for event networkStatusChange
+12-12 12:36:59.252  5368  5430 D Capacitor: Handling local request: https://ludo-royale-zeta.vercel.app/
+12-12 12:36:59.944  5368  5368 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-12 12:36:59.948  5368  5368 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-12 12:36:59.948  5368  5368 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-12 12:37:00.215  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:00.217  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744873, pluginId: StatusBar, methodName: setStyle
+12-12 12:37:00.218  5368  5368 V Capacitor: callback: 5744873, pluginId: StatusBar, methodName: setStyle, methodData: {"style":"DARK"}
+12-12 12:37:00.308  5368  5368 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-12 12:37:00.310  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:00.313  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744874, pluginId: App, methodName: addListener
+12-12 12:37:00.313  5368  5368 V Capacitor: callback: 5744874, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+12-12 12:37:00.313  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:00.314  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744875, pluginId: App, methodName: addListener
+12-12 12:37:00.314  5368  5368 V Capacitor: callback: 5744875, pluginId: App, methodName: addListener, methodData: {"eventName":"appStateChange"}
+12-12 12:37:00.315  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:00.315  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744876, pluginId: Network, methodName: addListener
+12-12 12:37:00.316  5368  5368 V Capacitor: callback: 5744876, pluginId: Network, methodName: addListener, methodData: {"eventName":"networkStatusChange"}
+12-12 12:37:00.317  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:00.317  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744877, pluginId: Network, methodName: getStatus
+12-12 12:37:00.317  5368  5368 V Capacitor: callback: 5744877, pluginId: Network, methodName: getStatus, methodData: {}
+12-12 12:37:00.358  5368  5368 I Capacitor/Console: File:  - Line 334 - Msg: {"connected":true,"connectionType":"wifi"}
+12-12 12:37:28.928  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:28.928  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744878, pluginId: SplashScreen, methodName: hide
+12-12 12:37:28.928  5368  5368 V Capacitor: callback: 5744878, pluginId: SplashScreen, methodName: hide, methodData: {"fadeOutDuration":250}
+12-12 12:37:28.968  5368  5368 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-12 12:37:31.351  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:31.356  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744879, pluginId: AdMob, methodName: initialize
+12-12 12:37:31.356  5368  5368 V Capacitor: callback: 5744879, pluginId: AdMob, methodName: initialize, methodData: {"initializeForTesting":true,"tagForChildDirectedTreatment":false,"tagForUnderAgeOfConsent":false}
+12-12 12:37:49.314  5368  5368 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-12 12:37:49.314  5368  5368 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-12 12:37:49.315  5368  5368 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 5744880, pluginId: AdMob, methodName: requestConsentInfo
+12-12 12:37:49.315  5368  5368 V Capacitor: callback: 5744880, pluginId: AdMob, methodName: requestConsentInfo, methodData: {}
+12-12 12:37:49.448  5368  6516 I CapacitorCookies: Getting cookies at: 'https://fundingchoicesmessages.google.com/a/consent'

@@ -1,0 +1,1 @@
+12-12 12:35:58.731  3575  3575 D Capacitor: Starting BridgeActivity
