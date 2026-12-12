@@ -73,7 +73,9 @@ jobs:
       - name: Sign release APK for the crash test
         run: |
           BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
-          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out out/ludo-royale-release-testsigned.apk out/ludo-royale-unsigned.apk
+          keytool -genkeypair -keystore /tmp/test.jks -storepass testpass -keypass testpass -alias t -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI test" -noprompt
+          "$BT/apksigner" sign --ks /tmp/test.jks --ks-pass pass:testpass --key-pass pass:testpass --ks-key-alias t --out out/ludo-royale-release-testsigned.apk out/ludo-royale-unsigned.apk
+          rm -f out/*.idsig
 
       - name: Enable KVM
         run: |
