@@ -5,7 +5,7 @@ name: Android build
 on:
   workflow_dispatch:
   push:
-    branches: [main, play-release]
+    branches: [main, play-release, fix-crash]
     paths: ['android/**', 'src/**', 'public/**', 'capacitor.config.json', 'package.json', 'build.mjs', '.github/**']
 
 permissions:
